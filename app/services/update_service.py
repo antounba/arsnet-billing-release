@@ -126,15 +126,26 @@ def apply_update(db: Session, user: User | None = None) -> tuple[bool, str]:
         remote_url = f"https://github.com/{s.update_github_repo}.git"
 
     try:
-        res = subprocess.run(
-            ["git", "pull", "--ff-only", remote_url, s.update_github_branch],
+        # Fetch then hard-reset tracked code files (preserves .env, data/*.db, backups/, logs/, .venv/)
+        fetch_res = subprocess.run(
+            ["git", "fetch", "--depth", "1", remote_url, s.update_github_branch],
             cwd=str(BASE_DIR),
             capture_output=True,
             text=True,
             timeout=120,
         )
-        if res.returncode != 0:
-            return False, "Update gagal saat sinkronisasi kode (pastikan tidak ada konflik file lokal)."
+        if fetch_res.returncode != 0:
+            return False, "Gagal mengunduh pembaruan dari server (periksa koneksi internet / konfigurasi branch)."
+
+        reset_res = subprocess.run(
+            ["git", "reset", "--hard", "FETCH_HEAD"],
+            cwd=str(BASE_DIR),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if reset_res.returncode != 0:
+            return False, "Update gagal saat menerapkan file baru."
 
         # 3. Install any new Python dependencies safely
         subprocess.run(

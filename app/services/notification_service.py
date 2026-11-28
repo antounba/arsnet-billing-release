@@ -109,6 +109,7 @@ def send_voucher_whatsapp(
     if len(clean_phone) < 8:
         return False, "Nomor WhatsApp tidak valid (minimal 8 digit)."
 
+    from app.schemas.package import format_minutes, format_quota
     from app.templating import get_brand
 
     tpl = settings_service.get_setting(db, "tpl_voucher")
@@ -117,6 +118,9 @@ def send_voucher_whatsapp(
         {
             "company": get_brand()["name"],
             "paket": voucher.hotspot_profile,
+            "harga": rupiah(voucher.price),
+            "durasi": format_minutes(voucher.duration_minutes),
+            "kuota": format_quota(voucher.quota_mb) or "Unlimited",
             "username": voucher.username,
             "password": voucher_service.reveal_password(voucher),
             "berlaku": voucher.valid_until.strftime("%d/%m/%Y") if voucher.valid_until else "-",
@@ -135,7 +139,7 @@ def send_voucher_whatsapp(
     db.add(job)
     db.flush()
 
-    fonnte = FonnteClient()
+    fonnte = FonnteClient(db=db)
     res = fonnte.send_message(clean_phone, msg)
     db.add(
         NotificationLog(

@@ -3,8 +3,8 @@
 {% block content %}
 <div class="mx-auto max-w-3xl space-y-6">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Profil & Keamanan</h1>
-    <p class="text-sm text-slate-500">Informasi akun dan penggantian password</p>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Profil &amp; Keamanan</h1>
+    <p class="text-sm text-slate-500">Informasi akun, penggantian password, dan PIN login cepat</p>
   </div>
 
   <div class="card">
@@ -20,16 +20,90 @@
     </div>
   </div>
 
+  <!-- Ganti Password -->
   <div class="card">
     <h2 class="font-semibold text-slate-900 dark:text-white">Ganti Password</h2>
     <p class="mb-5 text-sm text-slate-500">Minimal 8 karakter, kombinasi huruf dan angka/simbol. Sesi di perangkat lain akan dikeluarkan.</p>
     <form hx-post="/profile/password" hx-swap="none" class="grid gap-4 sm:grid-cols-3"
           hx-on::after-request="if(event.detail.xhr.getResponseHeader('HX-Trigger')?.includes('passwordChanged')) this.reset()">
-      <div><label class="label">Password saat ini</label><input type="password" name="current_password" class="input" required autocomplete="current-password"></div>
-      <div><label class="label">Password baru</label><input type="password" name="new_password" class="input" required minlength="8" autocomplete="new-password"></div>
-      <div><label class="label">Ulangi password baru</label><input type="password" name="confirm_password" class="input" required minlength="8" autocomplete="new-password"></div>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div x-data="{ show: false }">
+        <label class="label">Password saat ini</label>
+        <div class="relative">
+          <input :type="show ? 'text' : 'password'" name="current_password" class="input !pr-10" required autocomplete="current-password">
+          <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
+            <span x-show="!show"><i data-lucide="eye" class="h-4 w-4"></i></span>
+            <span x-show="show" x-cloak><i data-lucide="eye-off" class="h-4 w-4"></i></span>
+          </button>
+        </div>
+      </div>
+      <div x-data="{ show: false }">
+        <label class="label">Password baru</label>
+        <div class="relative">
+          <input :type="show ? 'text' : 'password'" name="new_password" class="input !pr-10" required minlength="8" autocomplete="new-password">
+          <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
+            <span x-show="!show"><i data-lucide="eye" class="h-4 w-4"></i></span>
+            <span x-show="show" x-cloak><i data-lucide="eye-off" class="h-4 w-4"></i></span>
+          </button>
+        </div>
+      </div>
+      <div x-data="{ show: false }">
+        <label class="label">Ulangi password baru</label>
+        <div class="relative">
+          <input :type="show ? 'text' : 'password'" name="confirm_password" class="input !pr-10" required minlength="8" autocomplete="new-password">
+          <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
+            <span x-show="!show"><i data-lucide="eye" class="h-4 w-4"></i></span>
+            <span x-show="show" x-cloak><i data-lucide="eye-off" class="h-4 w-4"></i></span>
+          </button>
+        </div>
+      </div>
       <div class="sm:col-span-3 flex justify-end"><button class="btn btn-primary"><i data-lucide="key-round" class="h-4 w-4"></i>Simpan Password</button></div>
     </form>
+  </div>
+
+  <!-- PIN Login -->
+  <div class="card space-y-4">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h2 class="font-semibold text-slate-900 dark:text-white">PIN Login Cepat (4-6 Digit)</h2>
+        <p class="text-sm text-slate-500">Gunakan PIN angka untuk masuk lebih cepat dari halaman login.</p>
+      </div>
+      <span class="badge {{ 'badge-green' if current_user.has_pin else 'badge-gray' }}">
+        {{ 'PIN AKTIF' if current_user.has_pin else 'BELUM DIATUR' }}
+      </span>
+    </div>
+
+    <form hx-post="/profile/pin" hx-swap="none" class="grid gap-4 sm:grid-cols-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div>
+        <label class="label">Password saat ini *</label>
+        <input type="password" name="current_password" class="input" required autocomplete="current-password">
+      </div>
+      <div>
+        <label class="label">PIN Baru (4-6 angka) *</label>
+        <input type="password" name="new_pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" class="input font-mono" placeholder="Contoh: 123456" required>
+      </div>
+      <div>
+        <label class="label">Ulangi PIN Baru *</label>
+        <input type="password" name="confirm_pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" class="input font-mono" placeholder="Ulangi PIN" required>
+      </div>
+      <div class="sm:col-span-3 flex justify-end">
+        <button type="submit" class="btn btn-primary"><i data-lucide="shield-check" class="h-4 w-4"></i>{{ 'Perbarui PIN' if current_user.has_pin else 'Aktifkan PIN' }}</button>
+      </div>
+    </form>
+
+    {% if current_user.has_pin %}
+    <form hx-post="/profile/pin/remove" hx-swap="none" class="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="flex-1 min-w-[200px]">
+        <label class="label">Nonaktifkan PIN (masukkan password saat ini)</label>
+        <input type="password" name="current_password" class="input" placeholder="Password saat ini" required>
+      </div>
+      <button type="submit" class="btn btn-danger btn-sm" hx-confirm="Nonaktifkan fitur login dengan PIN untuk akun ini?">
+        <i data-lucide="trash-2" class="h-4 w-4"></i>Nonaktifkan PIN
+      </button>
+    </form>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

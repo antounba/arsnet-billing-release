@@ -67,8 +67,8 @@
           <td>
             <div class="font-semibold">{{ v.price|rupiah }}</div>
             <div class="text-xs text-slate-500">
-              {% if v.duration_minutes %}{{ v.duration_minutes }} mnt{% else %}Unlimited{% endif %}
-              {% if v.quota_mb %} · {{ v.quota_mb }} MB{% endif %}
+              {{ v.duration_minutes|fmt_duration }}
+              {% if v.quota_mb %} · {{ v.quota_mb|fmt_quota }}{% endif %}
             </div>
           </td>
           <td>

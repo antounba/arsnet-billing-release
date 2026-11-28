@@ -59,14 +59,16 @@ def receipt_pdf(payment_id: int, user: User = Depends(require_permission("invoic
 def receipt_thermal(
     request: Request,
     payment_id: int,
-    width: int = 58,
+    width: int | None = None,
     user: User = Depends(require_permission("invoices.view")),
     db: Session = Depends(get_db),
 ):
     pay, inv, cust, admin_name = _load_receipt_context(db, payment_id)
-    w = 80 if width >= 72 else 58
-    verify = f"ARSNET|{pay.payment_number}|{inv.invoice_number}|{int(pay.amount or 0)}|{pay.status}"
+    saved_w = settings_service.get_int_setting(db, "receipt_width_mm", 58)
+    w = 80 if (width or saved_w) >= 72 else 58
+    verify = f"{get_brand()['name']}|{pay.payment_number}|{inv.invoice_number}|{int(pay.amount or 0)}|{pay.status}"
     qr_uri = payment_gateway_service.qr_data_uri(verify)
+    cfg = settings_service.all_settings(db)
     return render(
         request,
         "print/receipt_thermal.html",
@@ -77,8 +79,17 @@ def receipt_thermal(
             "admin_name": admin_name,
             "width_mm": w,
             "qr_uri": qr_uri,
-            "company_address": settings_service.get_setting(db, "company_address"),
-            "footer": settings_service.get_setting(db, "receipt_footer"),
+            "company_address": cfg.get("company_address", ""),
+            "company_phone": cfg.get("company_phone", ""),
+            "footer": cfg.get("receipt_footer", ""),
+            "design": {
+                "theme": cfg.get("receipt_theme", "classic"),
+                "color": cfg.get("receipt_accent_color", "#0F172A"),
+                "title": cfg.get("receipt_title", "KUITANSI PEMBAYARAN"),
+                "show_qr": cfg.get("receipt_show_qr", "true") == "true",
+                "show_address": cfg.get("receipt_show_address", "true") == "true",
+                "show_phone": cfg.get("receipt_show_phone", "true") == "true",
+            },
         },
     )
 
@@ -121,11 +132,37 @@ def vouchers_pdf(batch_code: str = "", user: User = Depends(require_permission("
     )
 
 
+def _voucher_design_ctx(db: Session, vouchers: list[HotspotVoucher], width: int | None) -> dict:
+    cfg = settings_service.all_settings(db)
+    saved_w = settings_service.get_int_setting(db, "voucher_width_mm", 58)
+    w = 80 if (width or saved_w) >= 72 else 58
+    show_qr = cfg.get("voucher_show_qr", "true") == "true"
+    qr_map = {v.id: payment_gateway_service.qr_data_uri(v.username) for v in vouchers} if show_qr else {}
+    header_raw = cfg.get("voucher_header_text", "{company} HOTSPOT")
+    header_text = header_raw.replace("{company}", get_brand()["name"])
+    return {
+        "vouchers": vouchers,
+        "width_mm": w,
+        "reveal_password": voucher_service.reveal_password,
+        "qr_map": qr_map,
+        "design": {
+            "theme": cfg.get("voucher_theme", "classic"),
+            "color": cfg.get("voucher_accent_color", "#3B82F6"),
+            "header": header_text,
+            "footer": cfg.get("voucher_footer_text", ""),
+            "show_qr": show_qr,
+            "show_price": cfg.get("voucher_show_price", "true") == "true",
+            "show_duration": cfg.get("voucher_show_duration", "true") == "true",
+            "show_quota": cfg.get("voucher_show_quota", "true") == "true",
+        },
+    }
+
+
 @router.get("/vouchers/thermal")
 def vouchers_thermal(
     request: Request,
     batch_code: str = "",
-    width: int = 58,
+    width: int | None = None,
     user: User = Depends(require_permission("vouchers.view")),
     db: Session = Depends(get_db),
 ):
@@ -135,34 +172,18 @@ def vouchers_thermal(
     else:
         stmt = stmt.where(HotspotVoucher.status.in_(("available", "sold")))
     vouchers = list(db.scalars(stmt.order_by(HotspotVoucher.id.desc()).limit(100)))
-    return render(
-        request,
-        "print/vouchers_thermal.html",
-        {
-            "vouchers": vouchers,
-            "width_mm": 80 if width >= 72 else 58,
-            "reveal_password": voucher_service.reveal_password,
-        },
-    )
+    return render(request, "print/vouchers_thermal.html", _voucher_design_ctx(db, vouchers, width))
 
 
 @router.get("/voucher/{voucher_id}/thermal")
 def single_voucher_thermal(
     request: Request,
     voucher_id: int,
-    width: int = 58,
+    width: int | None = None,
     user: User = Depends(require_permission("vouchers.view")),
     db: Session = Depends(get_db),
 ):
     v = db.get(HotspotVoucher, voucher_id)
     if v is None:
         raise HTTPException(404, "Voucher tidak ditemukan")
-    return render(
-        request,
-        "print/vouchers_thermal.html",
-        {
-            "vouchers": [v],
-            "width_mm": 80 if width >= 72 else 58,
-            "reveal_password": voucher_service.reveal_password,
-        },
-    )
+    return render(request, "print/vouchers_thermal.html", _voucher_design_ctx(db, [v], width))

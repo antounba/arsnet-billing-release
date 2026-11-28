@@ -25,12 +25,37 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "receipt_footer": "Terima kasih telah menggunakan layanan kami.",
     "printer_ip": "",
     "printer_port": "9100",
+    # WhatsApp Fonnte Gateway (token stored encrypted with is_secret=True)
+    "fonnte_api_url": "https://api.fonnte.com/send",
+    "fonnte_country_code": "62",
+    "fonnte_gateway_phone": "",
+    # WhatsApp Message Templates
     "tpl_invoice": "Halo {nama}, tagihan internet {company} periode {periode} sebesar {total} (No: {invoice}) jatuh tempo {jatuh_tempo}. Terima kasih.",
     "tpl_reminder": "Pengingat {company}: Tagihan {invoice} atas nama {nama} sebesar {sisa} jatuh tempo {jatuh_tempo}. Mohon segera lakukan pembayaran.",
     "tpl_paid": "Pembayaran DITERIMA! Terima kasih {nama}, tagihan {invoice} sebesar {nominal} telah LUNAS pada {tanggal}.",
-    "tpl_voucher": "Voucher Hotspot {company}\nPaket: {paket}\nUsername: {username}\nPassword: {password}\nMasa berlaku: {berlaku}",
+    "tpl_voucher": "Voucher Hotspot {company}\nPaket: {paket}\nHarga: {harga}\nDurasi: {durasi}\nUsername: {username}\nPassword: {password}\nMasa berlaku: {berlaku}",
+    "tpl_suspend": "[ISOLIR {company}] Halo {nama}, layanan internet Anda sementara dinonaktifkan karena tagihan {invoice} melewati jatuh tempo. Mohon lakukan pembayaran agar otomatis aktif kembali.",
+    "tpl_reactivate": "[AKTIF KEMBALI {company}] Halo {nama}, terima kasih atas pembayarannya! Layanan internet Anda sudah aktif kembali.",
     "tpl_outage": "[INFO GANGGUAN {company}] {pesan}",
     "tpl_maintenance": "[INFO MAINTENANCE {company}] {pesan}",
+    # Visual Voucher Design
+    "voucher_theme": "classic",
+    "voucher_accent_color": "#3B82F6",
+    "voucher_header_text": "{company} HOTSPOT",
+    "voucher_footer_text": "Terima kasih telah menggunakan layanan kami.",
+    "voucher_show_qr": "true",
+    "voucher_show_price": "true",
+    "voucher_show_duration": "true",
+    "voucher_show_quota": "true",
+    "voucher_width_mm": "58",
+    # Visual Receipt / Kuitansi Design
+    "receipt_theme": "classic",
+    "receipt_accent_color": "#0F172A",
+    "receipt_title": "KUITANSI PEMBAYARAN",
+    "receipt_show_qr": "true",
+    "receipt_show_address": "true",
+    "receipt_show_phone": "true",
+    "receipt_width_mm": "58",
 }
 
 

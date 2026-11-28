@@ -18,7 +18,7 @@ router = APIRouter(prefix="/packages", dependencies=[Depends(csrf_protect)])
 
 DURATION_PRESETS = [
     ("1 jam", 1, "hours"), ("3 jam", 3, "hours"), ("6 jam", 6, "hours"), ("12 jam", 12, "hours"),
-    ("1 hari", 1, "days"), ("7 hari", 7, "days"), ("30 hari", 30, "days"),
+    ("1 hari", 1, "days"), ("1 minggu", 1, "weeks"), ("1 bulan", 1, "months"),
 ]
 
 
@@ -39,6 +39,7 @@ def _values(p: Package) -> dict:
         "monthly_price": int(p.monthly_price or 0), "voucher_price": int(p.voucher_price or 0),
         "mikrotik_profile": p.mikrotik_profile, "queue_name": p.queue_name or "",
         "duration_value": dv or "", "duration_unit": du, "validity_value": vv or "", "validity_unit": vu if vv else "days",
+        "quota_gb": f"{p.quota_mb / 1024:g}" if p.quota_mb else "",
         "quota_mb": p.quota_mb or "", "status": p.status, "description": p.description or "",
     }
 

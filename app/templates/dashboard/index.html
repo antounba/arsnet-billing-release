@@ -1,15 +1,19 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Dashboard{% endblock %}
 {% block head %}<script src="/static/vendor/chart.umd.min.js"></script>{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
-      <p class="text-sm text-slate-500">Ringkasan operasional {{ settings.company_name }} — data langsung dari database</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
+        {{ page_tip('Pantau status pelanggan, router, voucher, dan pembayaran secara real-time. Klik kartu statistik di bawah untuk langsung masuk ke menu terkait; di HP, geser dari tepi kiri layar untuk membuka menu samping.', 'Tips Dashboard') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Ringkasan operasional {{ brand.name }}</p>
     </div>
-    <button class="btn btn-ghost" hx-get="/dashboard/stats" hx-target="#stats" hx-indicator="#global-loader">
-      <i data-lucide="refresh-cw" class="h-4 w-4"></i>Muat ulang
+    <button class="btn btn-ghost self-start sm:self-auto" hx-get="/dashboard/stats" hx-target="#stats" hx-indicator="#global-loader">
+      <i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh
     </button>
   </div>
 

@@ -10,6 +10,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
+from app.schemas.package import format_minutes, format_quota
 from app.security import get_or_create_csrf_token
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -48,6 +49,8 @@ templates.env.filters["rupiah"] = rupiah
 templates.env.filters["date"] = fmt_date
 templates.env.filters["datetime"] = fmt_datetime
 templates.env.filters["number"] = fmt_number
+templates.env.filters["fmt_duration"] = format_minutes
+templates.env.filters["fmt_quota"] = format_quota
 templates.env.globals["settings"] = get_settings()
 
 _brand_cache: dict[str, str] | None = None

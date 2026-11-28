@@ -1,6 +1,7 @@
 """FastAPI dependencies: authentication, RBAC and CSRF."""
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
 from fastapi import Depends, HTTPException, Request
@@ -26,7 +27,11 @@ class PermissionDenied(Exception):
 def load_session_user(request: Request, db: Session) -> User | None:
     uid = request.session.get("uid")
     ver = request.session.get("sv")
+    exp = request.session.get("exp")
     if not uid:
+        return None
+    if exp and int(time.time()) > int(exp):
+        request.session.clear()
         return None
     user = db.get(User, uid)
     if user is None or not user.is_active or user.session_version != ver:

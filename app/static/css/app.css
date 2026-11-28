@@ -59,3 +59,29 @@
 .dark .badge-blue { color: #60A5FA; } .dark .badge-purple { color: #A78BFA; } .dark .badge-gray { color: rgb(148 163 184); }
 
 .stat-icon { display: flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: .85rem; }
+
+/* Smooth horizontal table scrolling & modern mobile ergonomics */
+.overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.table { min-width: 100%; border-collapse: collapse; }
+
+.tip-banner {
+  display: flex; align-items: flex-start; gap: .75rem;
+  border-radius: .9rem; padding: .75rem 1rem; font-size: .8125rem; line-height: 1.45;
+  border: 1px solid rgb(59 130 246 / .22);
+  background: linear-gradient(135deg, rgb(59 130 246 / .07), rgb(139 92 246 / .05));
+  color: rgb(30 58 138);
+}
+.dark .tip-banner {
+  border-color: rgb(59 130 246 / .25);
+  background: linear-gradient(135deg, rgb(59 130 246 / .12), rgb(139 92 246 / .08));
+  color: rgb(191 219 254);
+}
+
+@media (max-width: 640px) {
+  .card { padding: 1rem; border-radius: .9rem; }
+  .btn { padding: .48rem .78rem; font-size: .8125rem; gap: .38rem; }
+  .btn-sm { padding: .32rem .58rem; font-size: .75rem; }
+  .table th { padding: .6rem .75rem; font-size: .68rem; }
+  .table td { padding: .65rem .75rem; font-size: .8125rem; }
+  .tip-banner { padding: .65rem .85rem; font-size: .78rem; }
+}

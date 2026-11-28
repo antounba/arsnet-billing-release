@@ -46,12 +46,17 @@ class User(TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(120), default="")
     email: Mapped[str | None] = mapped_column(String(120), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    pin_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"), index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     session_version: Mapped[int] = mapped_column(Integer, default=1)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     role: Mapped[Role] = relationship(lazy="joined")
+
+    @property
+    def has_pin(self) -> bool:
+        return bool(self.pin_hash)
 
     def has_permission(self, code: str) -> bool:
         if self.role is None:

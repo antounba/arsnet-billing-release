@@ -1,31 +1,35 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Hotspot Binding{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hotspot IP Binding</h1>
-      <p class="text-sm text-slate-500">Manajemen IP Binding, DHCP Server Lease Statik, ARP Statik, dan tarik data langsung dari MikroTik</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hotspot IP Binding</h1>
+        {{ page_tip('Sinkronkan perangkat pelanggan ke IP Binding, DHCP Lease, ARP Statik, dan Simple Queue MikroTik secara otomatis. Gunakan tombol Tarik untuk mengimpor perangkat yang sudah ada di WinBox.', 'Tips Hotspot Binding') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">IP Binding, DHCP Static Lease, ARP Statik &amp; Simple Queue</p>
     </div>
     {% if current_user.has_permission('bindings.manage') %}
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
       {% if routers %}
-      <form hx-post="/bindings/pull" hx-swap="none" hx-indicator="#global-loader" class="flex items-center gap-2">
+      <form hx-post="/bindings/pull" hx-swap="none" hx-indicator="#global-loader" class="flex items-center gap-1.5">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <select name="router_id" class="select !w-auto" required>
+        <select name="router_id" class="select !w-auto max-w-[140px]" required>
           {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
         </select>
-        <button type="submit" class="btn btn-ghost">
-          <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik dari MikroTik
+        <button type="submit" class="btn btn-ghost" title="Tarik data IP Binding dari MikroTik">
+          <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik
         </button>
       </form>
       {% else %}
-      <a href="/routers" class="btn btn-ghost" title="Tambahkan router terlebih dahulu agar bisa menarik data IP Binding">
-        <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik dari MikroTik (Tambah Router dulu)
+      <a href="/routers" class="btn btn-ghost">
+        <i data-lucide="router" class="h-4 w-4"></i>Router
       </a>
       {% endif %}
       <button class="btn btn-primary" hx-get="/bindings/new" hx-target="#modal-content" hx-indicator="#global-loader">
-        <i data-lucide="plus" class="h-4 w-4"></i>Tambah Binding
+        <i data-lucide="plus" class="h-4 w-4"></i>Tambah
       </button>
     </div>
     {% endif %}

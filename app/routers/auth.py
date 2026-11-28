@@ -1,4 +1,4 @@
-"""Login, logout and password change."""
+"""Login, logout, password change and PIN login management."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
@@ -21,14 +21,20 @@ router = APIRouter(dependencies=[Depends(csrf_protect)])
 def login_page(request: Request, db: Session = Depends(get_db)):
     if load_session_user(request, db):
         return RedirectResponse("/", status_code=303)
-    return render(request, "auth/login.html", {"error": None, "username": ""})
+    return render(request, "auth/login.html", {"error": None, "username": "", "login_mode": "password", "remember": False})
 
 
 @router.post("/login")
 async def login_submit(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     username = str(form.get("username", "")).strip()[:50]
+    login_mode = str(form.get("login_mode", "password")).strip().lower()
+    if login_mode not in ("password", "pin"):
+        login_mode = "password"
     password = str(form.get("password", ""))[:256]
+    pin = str(form.get("pin", "")).strip()[:10]
+    remember = str(form.get("remember", "")).lower() in ("true", "1", "on", "yes")
+
     limiter = get_login_limiter()
     key = f"{client_ip(request)}|{username.lower()}"
 
@@ -37,21 +43,42 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
         return render(
             request,
             "auth/login.html",
-            {"error": f"Terlalu banyak percobaan. Coba lagi dalam {wait} detik.", "username": username},
+            {
+                "error": f"Terlalu banyak percobaan. Coba lagi dalam {wait} detik.",
+                "username": username,
+                "login_mode": login_mode,
+                "remember": remember,
+            },
             status_code=429,
         )
 
-    user = auth_service.authenticate(db, username, password) if username and password else None
+    if login_mode == "pin":
+        user = auth_service.authenticate_pin(db, username, pin) if username and pin else None
+        fail_msg = "Username atau PIN salah (pastikan PIN sudah diaktifkan di Profil & Keamanan)."
+    else:
+        user = auth_service.authenticate(db, username, password) if username and password else None
+        fail_msg = "Username atau password salah."
+
     if user is None:
         limiter.hit(key)
-        audit(db, "auth.login_failed", f"Login gagal untuk '{username}'", request=request, commit=True)
+        audit(db, "auth.login_failed", f"Login ({login_mode}) gagal untuk '{username}'", request=request, commit=True)
         return render(
-            request, "auth/login.html", {"error": "Username atau password salah.", "username": username}, status_code=401
+            request,
+            "auth/login.html",
+            {"error": fail_msg, "username": username, "login_mode": login_mode, "remember": remember},
+            status_code=401,
         )
 
     limiter.reset(key)
-    auth_service.login_session(request, user)
-    audit(db, "auth.login", "Login berhasil", user=user, request=request, commit=True)
+    auth_service.login_session(request, user, remember=remember)
+    audit(
+        db,
+        "auth.login",
+        f"Login berhasil ({login_mode}{', ingat saya' if remember else ''})",
+        user=user,
+        request=request,
+        commit=True,
+    )
     return RedirectResponse("/", status_code=303)
 
 
@@ -79,6 +106,31 @@ async def change_password(request: Request, user: User = Depends(get_current_use
     if err:
         return toast_response(err, "error", close_modal=False)
     # session_version changed: refresh this session so the user stays logged in here
-    auth_service.login_session(request, user)
+    auth_service.login_session(request, user, remember=bool(request.session.get("rem")))
     return toast_response("Password berhasil diganti. Sesi di perangkat lain telah dikeluarkan.", close_modal=False,
                           events=["passwordChanged"])
+
+
+@router.post("/profile/pin")
+async def save_pin(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    form = await request.form()
+    err = auth_service.set_pin(
+        db,
+        user,
+        str(form.get("current_password", "")),
+        str(form.get("new_pin", "")),
+        str(form.get("confirm_pin", "")),
+        request,
+    )
+    if err:
+        return toast_response(err, "error", close_modal=False)
+    return toast_response("PIN login berhasil disimpan.", close_modal=False, redirect="/profile")
+
+
+@router.post("/profile/pin/remove")
+async def delete_pin(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    form = await request.form()
+    err = auth_service.remove_pin(db, user, str(form.get("current_password", "")), request)
+    if err:
+        return toast_response(err, "error", close_modal=False)
+    return toast_response("PIN login berhasil dinonaktifkan.", close_modal=False, redirect="/profile")

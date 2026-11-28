@@ -119,6 +119,10 @@ def _m0005_binding_simple_queue(engine: Engine) -> None:
     _add_column_if_missing(engine, "hotspot_bindings", "queue_remote_id", "VARCHAR(32)")
 
 
+def _m0006_user_pin(engine: Engine) -> None:
+    _add_column_if_missing(engine, "users", "pin_hash", "VARCHAR(255)")
+
+
 # (version, description, function). Append new migrations at the end. Never edit old ones.
 MIGRATIONS: list[tuple[str, str, Callable[[Engine], None]]] = [
     ("0001_initial", "Skema awal ARS NET Smart Billing", _m0001_initial),
@@ -126,6 +130,7 @@ MIGRATIONS: list[tuple[str, str, Callable[[Engine], None]]] = [
     ("0003_customer_service_type", "Dukungan pelanggan bulanan Hotspot Binding (service_type)", _m0003_customer_service_type),
     ("0004_router_is_default", "Kolom is_default pada routers", _m0004_router_is_default),
     ("0005_binding_simple_queue", "Kolom Simple Queue (download/upload) pada hotspot_bindings", _m0005_binding_simple_queue),
+    ("0006_user_pin", "Kolom pin_hash untuk login PIN pada users", _m0006_user_pin),
 ]
 
 

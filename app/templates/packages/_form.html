@@ -60,25 +60,29 @@
       <div>
         <label class="label">Durasi Aktif</label>
         <div class="flex gap-2">
-          <input type="number" name="duration_value" x-model="dv" min="1" class="input w-24" placeholder="-">
-          <select name="duration_unit" x-model="du" class="select">
-            <option value="minutes">Menit</option>
+          <input type="number" name="duration_value" x-model="dv" min="1" class="input w-20" placeholder="-">
+          <select name="duration_unit" x-model="du" class="select flex-1">
             <option value="hours">Jam</option>
             <option value="days">Hari</option>
+            <option value="weeks">Minggu</option>
+            <option value="months">Bulan</option>
+            <option value="minutes">Menit</option>
           </select>
         </div>
       </div>
       <div>
         <label class="label">Masa Berlaku</label>
         <div class="flex gap-2">
-          <input type="number" name="validity_value" value="{{ values.get('validity_value', '') }}" min="1" class="input w-24" placeholder="-">
-          <select name="validity_unit" class="select">
+          <input type="number" name="validity_value" value="{{ values.get('validity_value', '') }}" min="1" class="input w-20" placeholder="-">
+          <select name="validity_unit" class="select flex-1">
             <option value="hours" {{ 'selected' if values.get('validity_unit') == 'hours' }}>Jam</option>
             <option value="days" {{ 'selected' if values.get('validity_unit', 'days') == 'days' }}>Hari</option>
+            <option value="weeks" {{ 'selected' if values.get('validity_unit') == 'weeks' }}>Minggu</option>
+            <option value="months" {{ 'selected' if values.get('validity_unit') == 'months' }}>Bulan</option>
           </select>
         </div>
       </div>
-      {{ field('quota_mb', 'Kuota (MB, Opsional)', values, errors, type='number', placeholder='Kosong = unlimited', attrs='min="1"') }}
+      {{ field('quota_gb', 'Kuota (GB, Opsional)', values, errors, type='number', placeholder='Contoh: 5', attrs='min="0.1" step="0.1"', hint='Kosong = unlimited') }}
     </div>
   </div>
 

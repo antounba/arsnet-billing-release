@@ -69,7 +69,43 @@ def test_login_logout_and_password_change(client):
     assert client.get("/", follow_redirects=False).status_code == 303
 
     # Login with new password works
-    login_as(client, "admin", "NewPass5678!")
+    csrf2 = login_as(client, "admin", "NewPass5678!")
+
+    # Set PIN, logout, login with PIN + remember=true
+    r_pin = client.post(
+        "/profile/pin",
+        data={"current_password": "NewPass5678!", "new_pin": "246810", "confirm_pin": "246810"},
+        headers={"X-CSRF-Token": csrf2, "HX-Request": "true"},
+    )
+    assert r_pin.status_code == 204
+    client.post("/logout", data={"csrf_token": csrf2}, follow_redirects=False)
+
+    r_lget = client.get("/login")
+    lcsrf = extract_csrf(r_lget.text)
+    r_pin_login = client.post(
+        "/login",
+        data={"csrf_token": lcsrf, "login_mode": "pin", "username": "admin", "pin": "246810", "remember": "true"},
+        follow_redirects=False,
+    )
+    assert r_pin_login.status_code == 303
+    assert client.get("/").status_code == 200
+
+    # Remove PIN -> PIN login no longer works
+    csrf3 = extract_csrf(client.get("/profile").text)
+    r_rm = client.post(
+        "/profile/pin/remove",
+        data={"current_password": "NewPass5678!"},
+        headers={"X-CSRF-Token": csrf3, "HX-Request": "true"},
+    )
+    assert r_rm.status_code == 204
+    client.post("/logout", data={"csrf_token": csrf3}, follow_redirects=False)
+    lcsrf2 = extract_csrf(client.get("/login").text)
+    r_pin_fail = client.post(
+        "/login",
+        data={"csrf_token": lcsrf2, "login_mode": "pin", "username": "admin", "pin": "246810"},
+        follow_redirects=False,
+    )
+    assert r_pin_fail.status_code == 401
 
 
 def test_rbac_kasir_cannot_manage_packages_or_delete_customers(client):

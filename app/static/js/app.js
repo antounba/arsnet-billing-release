@@ -79,6 +79,7 @@
       modalOpen: false,
       toasts: [],
       confirm: { open: false, message: '', resolve: null },
+      tip: { open: false, title: '', text: '' },
       _id: 0,
 
       init() {
@@ -86,6 +87,11 @@
         refreshIcons();
         initMoneyInputs(document);
       },
+      openTip(title, text) {
+        this.tip = { open: true, title: title || 'Tips & Panduan', text: text || '' };
+        this.$nextTick(refreshIcons);
+      },
+      closeTip() { this.tip.open = false; },
       toggleCollapse() {
         this.collapsed = !this.collapsed;
         localStorage.setItem('arsnet-sidebar', this.collapsed ? 'collapsed' : 'expanded');

@@ -1,15 +1,19 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Paket Internet{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Paket Internet</h1>
-      <p class="text-sm text-slate-500">Kelola paket PPPoE &amp; Hotspot, tarif, kecepatan, dan pemetaan profil MikroTik</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Paket Internet</h1>
+        {{ page_tip('Atur paket internet beserta profil MikroTik, kecepatan Download/Upload, durasi (Jam/Hari/Minggu/Bulan), dan kuota dalam GB agar otomatis terisi saat membuat pelanggan atau generate voucher.', 'Tips Paket Internet') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Paket PPPoE &amp; Hotspot, tarif, kecepatan, durasi &amp; kuota GB</p>
     </div>
     {% if current_user.has_permission('packages.manage') %}
-    <button class="btn btn-primary" hx-get="/packages/new" hx-target="#modal-content" hx-indicator="#global-loader">
-      <i data-lucide="plus" class="h-4 w-4"></i>Tambah Paket
+    <button class="btn btn-primary self-start sm:self-auto" hx-get="/packages/new" hx-target="#modal-content" hx-indicator="#global-loader">
+      <i data-lucide="plus" class="h-4 w-4"></i>Tambah
     </button>
     {% endif %}
   </div>

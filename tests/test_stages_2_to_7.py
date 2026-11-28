@@ -161,14 +161,28 @@ def test_stage2_mikrotik_vouchers_and_bindings(client):
         assert res["done"] >= 1
     assert st["ppp_secrets"]["anton001"]["disabled"] is False
 
-    # Generate Hotspot Voucher batch
+    # Generate Hotspot Voucher batch (also verifies duration weeks/months + quota GB auto-conversion)
     r_v = client.post(
         "/vouchers/generate",
-        data={"router_id": str(rid), "package_id": str(hs_pid), "qty": "5", "prefix": "TES", "code_length": "6"},
+        data={
+            "router_id": str(rid),
+            "package_id": str(hs_pid),
+            "qty": "5",
+            "prefix": "TES",
+            "code_length": "6",
+            "duration_value": "1",
+            "duration_unit": "weeks",
+            "quota_gb": "2.5",
+        },
         headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
     )
     assert r_v.status_code == 204
     assert len(st["hotspot_users"]) == 5
+    with SessionLocal() as db:
+        first_v = db.scalar(select(HotspotVoucher).order_by(HotspotVoucher.id))
+        assert first_v is not None
+        assert first_v.duration_minutes == 10080  # 1 week
+        assert first_v.quota_mb == 2560  # 2.5 GB -> 2560 MB
     r_csv = client.get("/vouchers/export.csv")
     assert r_csv.status_code == 200
     assert "Batch,Username,Password" in r_csv.text
@@ -589,6 +603,58 @@ def test_stage5_stage6_stage7_fonnte_telegram_ai_print_and_backup(client):
         proc = notification_service.process_notification_queue(db)
         assert proc["sent"] >= 1
         assert db.scalar(select(NotificationLog.id).limit(1)) is not None
+
+    # WA Gateway UI config (encrypted token never leaked in HTML), test connection, and visual design
+    r_gw = client.post(
+        "/notifications/gateway",
+        data={
+            "fonnte_api_url": "https://api.fonnte.com/send",
+            "fonnte_token": "SuperSecretFonnteToken999",
+            "fonnte_gateway_phone": "081234567890",
+            "fonnte_country_code": "62",
+        },
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_gw.status_code == 204
+    r_notif_page = client.get("/notifications")
+    assert r_notif_page.status_code == 200
+    assert "SuperSecretFonnteToken999" not in r_notif_page.text  # encrypted secret must never leak
+    assert "Token Tersimpan" in r_notif_page.text
+
+    r_gw_test = client.post(
+        "/notifications/gateway/test",
+        data={"test_phone": "081234567890"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_gw_test.status_code == 204
+
+    r_des = client.post(
+        "/notifications/design",
+        data={
+            "voucher_theme": "modern",
+            "voucher_accent_color": "#10B981",
+            "voucher_header_text": "WIFI SUPER CEPAT",
+            "voucher_footer_text": "Selamat berselancar!",
+            "voucher_width_mm": "80",
+            "voucher_show_qr": "true",
+            "voucher_show_price": "true",
+            "voucher_show_duration": "true",
+            "voucher_show_quota": "true",
+            "receipt_theme": "modern",
+            "receipt_accent_color": "#1E293B",
+            "receipt_title": "KUITANSI PEMBAYARAN RESMI",
+            "receipt_footer": "Terima kasih banyak",
+            "receipt_width_mm": "80",
+            "receipt_show_qr": "true",
+            "receipt_show_address": "true",
+            "receipt_show_phone": "true",
+        },
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_des.status_code == 204
+    r_vth = client.get("/print/vouchers/thermal")
+    assert r_vth.status_code == 200
+    assert "80mm" in r_vth.text
 
     # Stage 6: Telegram Bot authorization & AI Agent whitelist + approval
     with SessionLocal() as db:

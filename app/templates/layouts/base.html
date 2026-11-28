@@ -21,7 +21,7 @@
   <script src="/static/vendor/lucide.min.js"></script>
   {% block head %}{% endblock %}
 </head>
-<body class="h-full bg-slate-50 text-slate-800 dark:bg-darkbg dark:text-slate-200 antialiased"
+<body class="min-h-screen lg:h-full bg-slate-50 text-slate-800 dark:bg-darkbg dark:text-slate-200 antialiased overflow-x-hidden"
       hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'
       x-data="layout()" x-init="init()">
 
@@ -30,7 +30,7 @@
     <div class="h-full w-1/3 bg-gradient-to-r from-primary to-secondary animate-loader"></div>
   </div>
 
-  <div class="flex h-full">
+  <div class="flex min-h-screen lg:h-full">
     <!-- Mobile overlay -->
     <div x-show="mobileOpen" x-transition.opacity @click="mobileOpen=false"
          class="fixed inset-0 z-30 bg-slate-900/60 backdrop-blur-sm lg:hidden" x-cloak></div>
@@ -94,8 +94,8 @@
     </aside>
 
     <!-- Main -->
-    <div class="flex min-w-0 flex-1 flex-col">
-      <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur dark:border-slate-800 dark:bg-darkbg/80 lg:px-6">
+    <div class="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <header class="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-3 border-b border-slate-200 bg-white/85 px-3 sm:px-4 backdrop-blur dark:border-slate-800 dark:bg-darkbg/85 lg:px-6">
         <button class="icon-btn lg:hidden" @click="mobileOpen=true" aria-label="Menu"><i data-lucide="menu" class="h-5 w-5"></i></button>
         <button class="icon-btn hidden lg:inline-flex" @click="toggleCollapse()" aria-label="Collapse sidebar">
           <i data-lucide="panel-left" class="h-5 w-5"></i>
@@ -130,7 +130,7 @@
         </div>
       </header>
 
-      <main class="flex-1 overflow-y-auto p-4 lg:p-6">
+      <main class="flex-1 lg:overflow-y-auto p-3 sm:p-4 lg:p-6">
         {% block content %}{% endblock %}
       </main>
     </div>
@@ -142,6 +142,28 @@
     <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="closeModal()" x-show="modalOpen" x-transition.opacity></div>
     <div class="relative w-full max-w-2xl max-h-[92vh] flex flex-col" x-show="modalOpen" x-transition>
       <div id="modal-content" class="card !p-0 shadow-2xl overflow-y-auto overscroll-contain max-h-[92vh]"></div>
+    </div>
+  </div>
+
+  <!-- Tips modal -->
+  <div x-show="tip.open" x-cloak class="fixed inset-0 z-[55] flex items-center justify-center p-4" @keydown.escape.window="closeTip()">
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="closeTip()" x-show="tip.open" x-transition.opacity></div>
+    <div class="relative card w-full max-w-md shadow-2xl" x-show="tip.open" x-transition>
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
+          <i data-lucide="lightbulb" class="h-5 w-5"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-semibold text-slate-900 dark:text-white" x-text="tip.title"></h3>
+            <button type="button" class="icon-btn !h-8 !w-8" @click="closeTip()"><i data-lucide="x" class="h-4 w-4"></i></button>
+          </div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 whitespace-pre-line" x-text="tip.text"></p>
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <button type="button" class="btn btn-primary btn-sm" @click="closeTip()">Mengerti</button>
+      </div>
     </div>
   </div>
 

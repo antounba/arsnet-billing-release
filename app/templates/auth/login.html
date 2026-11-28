@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Masuk · {{ settings.app_name }}</title>
+  <title>Masuk · {{ brand.app_title }}</title>
   <link rel="icon" href="/static/images/logo.svg" type="image/svg+xml">
   <script>
     (function () { if (localStorage.getItem('arsnet-theme') !== 'light') document.documentElement.classList.add('dark'); })();
@@ -20,29 +20,153 @@
     <div class="relative w-full max-w-md">
       <div class="mb-8 flex flex-col items-center text-center">
         <img src="/static/images/logo.svg" class="h-14 w-14" alt="logo">
-        <h1 class="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ settings.app_name }}</h1>
+        <h1 class="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ brand.app_title }}</h1>
         <p class="mt-1 text-sm text-slate-500">Masuk untuk mengelola jaringan RT/RW Net Anda</p>
       </div>
 
-      <div class="card !p-8 shadow-xl">
+      <div class="card !p-7 sm:!p-8 shadow-xl">
+        <!-- Mode Switcher: Password vs PIN -->
+        <div class="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          <button type="button" id="tab-password" onclick="setLoginMode('password')"
+                  class="rounded-lg py-2 text-sm font-semibold transition">
+            Password
+          </button>
+          <button type="button" id="tab-pin" onclick="setLoginMode('pin')"
+                  class="rounded-lg py-2 text-sm font-semibold transition">
+            PIN (4-6 Digit)
+          </button>
+        </div>
+
         {% if error %}
         <div class="mb-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-300" role="alert">{{ error }}</div>
         {% endif %}
-        <form method="post" action="/login" class="space-y-5" onsubmit="this.querySelector('button').disabled=true">
+
+        <form id="login-form" method="post" action="/login" class="space-y-4">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" id="login_mode" name="login_mode" value="{{ login_mode or 'password' }}">
+
           <div>
             <label class="label" for="username">Username</label>
             <input id="username" name="username" value="{{ username }}" class="input" autocomplete="username" required autofocus maxlength="50">
           </div>
-          <div>
+
+          <!-- Password Field -->
+          <div id="field-password">
             <label class="label" for="password">Password</label>
-            <input id="password" name="password" type="password" class="input" autocomplete="current-password" required maxlength="256">
+            <div class="relative">
+              <input id="password" name="password" type="password" class="input !pr-11" autocomplete="current-password" required maxlength="256">
+              <button type="button" onclick="toggleSecret('password', this)" aria-label="Tampilkan password"
+                      class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <svg class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.75-7.5 9.75-7.5 9.75 7.5 9.75 7.5-3.75 7.5-9.75 7.5S2.25 12 2.25 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="h-5 w-5 eye-closed hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.58 10.58a3 3 0 004.24 4.24M9.88 5.09A9.77 9.77 0 0112 4.5c6 0 9.75 7.5 9.75 7.5a17.3 17.3 0 01-3.16 4.19M6.53 6.53A17.3 17.3 0 002.25 12s3.75 7.5 9.75 7.5a9.7 9.7 0 004.12-.9"/>
+                </svg>
+              </button>
+            </div>
           </div>
-          <button class="btn btn-primary w-full !py-3">Masuk</button>
+
+          <!-- PIN Field -->
+          <div id="field-pin" class="hidden">
+            <label class="label" for="pin">PIN Login (4-6 digit angka)</label>
+            <div class="relative">
+              <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6"
+                     class="input !pr-11 font-mono tracking-[0.35em] text-center text-lg" placeholder="••••••" autocomplete="one-time-code">
+              <button type="button" onclick="toggleSecret('pin', this)" aria-label="Tampilkan PIN"
+                      class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <svg class="h-5 w-5 eye-open" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12s3.75-7.5 9.75-7.5 9.75 7.5 9.75 7.5-3.75 7.5-9.75 7.5S2.25 12 2.25 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg class="h-5 w-5 eye-closed hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.58 10.58a3 3 0 004.24 4.24M9.88 5.09A9.77 9.77 0 0112 4.5c6 0 9.75 7.5 9.75 7.5a17.3 17.3 0 01-3.16 4.19M6.53 6.53A17.3 17.3 0 002.25 12s3.75 7.5 9.75 7.5a9.7 9.7 0 004.12-.9"/>
+                </svg>
+              </button>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">PIN dapat diaktifkan di menu <b>Profil &amp; Keamanan</b> setelah login.</p>
+          </div>
+
+          <label class="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="remember" name="remember" value="true" class="rounded" {{ 'checked' if remember }}>
+            <span>Simpan login (Ingat saya 30 hari)</span>
+          </label>
+
+          <button id="login-submit-btn" type="submit" class="btn btn-primary w-full !py-3">Masuk</button>
         </form>
       </div>
-      <p class="mt-6 text-center text-xs text-slate-500">&copy; {{ settings.company_name }} · Smart Billing</p>
+      <p class="mt-6 text-center text-xs text-slate-500">&copy; {{ brand.name }} · {{ brand.tagline }}</p>
     </div>
   </div>
+
+  <script>
+    function toggleSecret(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.querySelector('.eye-open')?.classList.toggle('hidden', show);
+      btn.querySelector('.eye-closed')?.classList.toggle('hidden', !show);
+    }
+
+    function setLoginMode(mode) {
+      const isPin = mode === 'pin';
+      document.getElementById('login_mode').value = isPin ? 'pin' : 'password';
+      document.getElementById('field-password').classList.toggle('hidden', isPin);
+      document.getElementById('field-pin').classList.toggle('hidden', !isPin);
+      document.getElementById('password').required = !isPin;
+      document.getElementById('pin').required = isPin;
+
+      const tabPwd = document.getElementById('tab-password');
+      const tabPin = document.getElementById('tab-pin');
+      const activeCls = ['bg-white', 'dark:bg-slate-900', 'text-primary', 'shadow-sm'];
+      const idleCls = ['text-slate-500', 'dark:text-slate-400'];
+
+      if (isPin) {
+        tabPin.classList.add(...activeCls); tabPin.classList.remove(...idleCls);
+        tabPwd.classList.remove(...activeCls); tabPwd.classList.add(...idleCls);
+      } else {
+        tabPwd.classList.add(...activeCls); tabPwd.classList.remove(...idleCls);
+        tabPin.classList.remove(...activeCls); tabPin.classList.add(...idleCls);
+      }
+    }
+
+    (function initLoginForm() {
+      const form = document.getElementById('login-form');
+      const uname = document.getElementById('username');
+      const rem = document.getElementById('remember');
+      const serverMode = document.getElementById('login_mode').value || 'password';
+
+      try {
+        if (!uname.value && localStorage.getItem('arsnet_saved_remember') === '1') {
+          const savedUser = localStorage.getItem('arsnet_saved_username') || '';
+          const savedMode = localStorage.getItem('arsnet_saved_mode') || serverMode;
+          if (savedUser) uname.value = savedUser;
+          rem.checked = true;
+          setLoginMode(savedMode);
+        } else {
+          setLoginMode(serverMode);
+        }
+      } catch (e) {
+        setLoginMode(serverMode);
+      }
+
+      form.addEventListener('submit', function () {
+        try {
+          if (rem.checked) {
+            localStorage.setItem('arsnet_saved_remember', '1');
+            localStorage.setItem('arsnet_saved_username', uname.value.trim());
+            localStorage.setItem('arsnet_saved_mode', document.getElementById('login_mode').value);
+          } else {
+            localStorage.removeItem('arsnet_saved_remember');
+            localStorage.removeItem('arsnet_saved_username');
+            localStorage.removeItem('arsnet_saved_mode');
+          }
+        } catch (e) {}
+        document.getElementById('login-submit-btn').disabled = true;
+      });
+    })();
+  </script>
 </body>
 </html>

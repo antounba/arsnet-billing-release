@@ -1,36 +1,41 @@
 {% extends "layouts/base.html" %}
-{% from "partials/_macros.html" import pagination %}
+{% from "partials/_macros.html" import pagination, page_tip %}
 {% block title %}Audit Log{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Audit Log Sistem</h1>
-      <p class="text-sm text-slate-500">Catatan seluruh aktivitas penting (data sensitif disanitasi otomatis)</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Audit Log</h1>
+        {{ page_tip('Semua aktivitas penting seperti login, pembayaran, cetak voucher, pembatalan SOLD, hingga perubahan pengaturan tercatat otomatis di sini beserta nama user dan alamat IP.', 'Tips Audit Log') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Riwayat aktivitas penting sistem (data sensitif tersanitasi otomatis)</p>
     </div>
-    <form class="flex gap-2" method="get" action="/audit">
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari aksi / user / deskripsi..." class="input w-64">
+    <form class="flex gap-2 w-full sm:w-auto" method="get" action="/audit">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari aksi / user..." class="input flex-1 sm:w-56">
       <button class="btn btn-ghost" type="submit">Cari</button>
     </form>
   </div>
 
   <div id="audit-table" class="card !p-0 overflow-hidden">
-    <table class="table">
-      <thead><tr><th>Waktu</th><th>User</th><th>Aksi</th><th>Deskripsi</th><th>IP</th></tr></thead>
-      <tbody>
-        {% for a in page.items %}
-        <tr>
-          <td class="text-xs text-slate-500">{{ a.created_at|datetime }}</td>
-          <td class="font-mono text-xs">{{ a.username or 'sistem' }}</td>
-          <td class="font-mono text-xs font-semibold">{{ a.action }}</td>
-          <td class="text-sm">{{ a.description }}</td>
-          <td class="font-mono text-xs text-slate-500">{{ a.ip_address or '-' }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="5" class="text-center py-8 text-slate-500">Belum ada audit log.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Waktu</th><th>User</th><th>Aksi</th><th>Deskripsi</th><th>IP</th></tr></thead>
+        <tbody>
+          {% for a in page.items %}
+          <tr>
+            <td class="text-xs text-slate-500 whitespace-nowrap">{{ a.created_at|datetime }}</td>
+            <td class="font-mono text-xs whitespace-nowrap">{{ a.username or 'sistem' }}</td>
+            <td class="font-mono text-xs font-semibold whitespace-nowrap">{{ a.action }}</td>
+            <td class="text-sm min-w-[220px]">{{ a.description }}</td>
+            <td class="font-mono text-xs text-slate-500 whitespace-nowrap">{{ a.ip_address or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center py-8 text-slate-500">Belum ada audit log.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {{ pagination(page, '/audit', 'audit-table', filters) }}
   </div>
 </div>

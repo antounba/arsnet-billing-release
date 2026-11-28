@@ -1,4 +1,4 @@
-"""Fonnte WhatsApp API client with clear simulation mode when FONNTE_TOKEN is not set."""
+"""Fonnte WhatsApp API client (reads gateway URL & encrypted token from DB settings, with .env fallback)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 
@@ -18,11 +19,41 @@ class FonnteResult:
     raw: dict[str, Any]
 
 
+def _load_db_gateway(db: Session | None = None) -> tuple[str, str, str]:
+    """Return (token, api_url, country_code) from DB settings, or empty strings on failure."""
+    try:
+        from app.database import SessionLocal
+        from app.services import settings_service
+
+        if db is not None:
+            return (
+                settings_service.get_setting(db, "fonnte_token", "").strip(),
+                settings_service.get_setting(db, "fonnte_api_url", "").strip(),
+                settings_service.get_setting(db, "fonnte_country_code", "62").strip() or "62",
+            )
+        with SessionLocal() as sess:
+            return (
+                settings_service.get_setting(sess, "fonnte_token", "").strip(),
+                settings_service.get_setting(sess, "fonnte_api_url", "").strip(),
+                settings_service.get_setting(sess, "fonnte_country_code", "62").strip() or "62",
+            )
+    except Exception:
+        return "", "", "62"
+
+
 class FonnteClient:
-    def __init__(self, token: str | None = None, api_url: str | None = None) -> None:
+    def __init__(
+        self,
+        token: str | None = None,
+        api_url: str | None = None,
+        country_code: str | None = None,
+        db: Session | None = None,
+    ) -> None:
         s = get_settings()
-        self._token = (token if token is not None else s.fonnte_token).strip()
-        self._api_url = (api_url or s.fonnte_api_url).strip()
+        db_token, db_url, db_cc = _load_db_gateway(db)
+        self._token = (token if token is not None else (db_token or s.fonnte_token)).strip()
+        self._api_url = (api_url or db_url or s.fonnte_api_url or "https://api.fonnte.com/send").strip()
+        self._country_code = (country_code or db_cc or "62").strip()
 
     @property
     def is_configured(self) -> bool:
@@ -36,12 +67,16 @@ class FonnteClient:
             return FonnteResult(
                 ok=True,
                 simulation=True,
-                detail=f"[SIMULASI] Pesan WhatsApp ke {target} dicatat (FONNTE_TOKEN belum dikonfigurasi)",
+                detail=f"[SIMULASI] Pesan WhatsApp ke {target} dicatat (Token Fonnte belum diisi di Pengaturan Gateway)",
                 raw={"mode": "simulation", "target": target, "has_file": bool(attachment_path)},
             )
 
         headers = {"Authorization": self._token}
-        data: dict[str, Any] = {"target": target, "message": message}
+        data: dict[str, Any] = {
+            "target": target,
+            "message": message,
+            "countryCode": self._country_code,
+        }
         files = None
         f_handle = None
         try:

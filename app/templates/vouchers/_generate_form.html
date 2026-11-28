@@ -34,8 +34,20 @@
     </div>
     {{ field('price', 'Harga Voucher (Rp)', values, errors, type='text', placeholder='5.000', attrs='inputmode="numeric" data-money="1"', hint='0 = ikut harga paket') }}
     {{ field('valid_days', 'Masa Berlaku (Hari)', values, errors, type='number', attrs='min="1" max="365"') }}
-    {{ field('duration_minutes', 'Durasi Custom (Menit)', values, errors, type='number', attrs='min="1"', hint='Kosong = ikut paket') }}
-    {{ field('quota_mb', 'Kuota Custom (MB)', values, errors, type='number', attrs='min="1"', hint='Kosong = ikut paket') }}
+    <div>
+      <label class="label">Durasi Custom</label>
+      <div class="flex gap-2">
+        <input type="number" name="duration_value" value="{{ values.get('duration_value', '') }}" min="1" class="input w-24" placeholder="-">
+        <select name="duration_unit" class="select flex-1">
+          <option value="hours" {{ 'selected' if values.get('duration_unit', 'hours') == 'hours' }}>Jam</option>
+          <option value="days" {{ 'selected' if values.get('duration_unit') == 'days' }}>Hari</option>
+          <option value="weeks" {{ 'selected' if values.get('duration_unit') == 'weeks' }}>Minggu</option>
+          <option value="months" {{ 'selected' if values.get('duration_unit') == 'months' }}>Bulan</option>
+        </select>
+      </div>
+      <p class="hint">Kosong = ikut paket (otomatis dikonversi)</p>
+    </div>
+    {{ field('quota_gb', 'Kuota Custom (GB)', values, errors, type='number', placeholder='Contoh: 5', attrs='min="0.1" step="0.1"', hint='Kosong = ikut paket / Unlimited') }}
   </div>
 
   <label class="inline-flex items-center gap-2 text-sm cursor-pointer">

@@ -1,15 +1,19 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Router MikroTik{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Multi-Router MikroTik</h1>
-      <p class="text-sm text-slate-500">Kelola koneksi API RouterOS, monitoring resource, PPP Active, dan Hotspot Active</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Router MikroTik</h1>
+        {{ page_tip('Hubungkan satu atau beberapa router MikroTik via API (port 8728/8729). Centang "Jadikan Router Default" agar router utama otomatis terpilih pada semua form.', 'Tips Router MikroTik') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Koneksi API RouterOS, monitoring resource, PPP &amp; Hotspot Active</p>
     </div>
     {% if current_user.has_permission('routers.manage') %}
-    <button class="btn btn-primary" hx-get="/routers/new" hx-target="#modal-content" hx-indicator="#global-loader">
-      <i data-lucide="plus" class="h-4 w-4"></i>Tambah Router
+    <button class="btn btn-primary self-start sm:self-auto" hx-get="/routers/new" hx-target="#modal-content" hx-indicator="#global-loader">
+      <i data-lucide="plus" class="h-4 w-4"></i>Tambah
     </button>
     {% endif %}
   </div>

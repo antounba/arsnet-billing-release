@@ -1,15 +1,17 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Telegram Bot &amp; AI Agent{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <div class="flex items-center gap-2">
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Telegram Bot &amp; AI Agent</h1>
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Telegram &amp; AI Agent</h1>
+        {{ page_tip('Ketik perintah bahasa alami di Konsol AI (misal cek router, cek pelanggan menunggak, buat voucher). Perintah berisiko seperti suspend selalu memerlukan persetujuan Admin.', 'Tips Telegram & AI') }}
         <span class="badge {{ 'badge-green' if tg_configured else 'badge-amber' }}">Telegram {{ 'Live' if tg_configured else 'Simulasi' }}</span>
         <span class="badge {{ 'badge-green' if llm_configured else 'badge-blue' }}">AI {{ 'LLM API' if llm_configured else 'Rule-Based' }}</span>
       </div>
-      <p class="text-sm text-slate-500">Otomatisasi operasional berbasis Function Whitelist dengan persetujuan admin untuk perintah berisiko</p>
+      <p class="text-xs sm:text-sm text-slate-500">Otomatisasi operasional berbasis Function Whitelist</p>
     </div>
   </div>
 
@@ -53,50 +55,54 @@
           <option value="">-- Tautkan Pelanggan (jika role pelanggan) --</option>
           {% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} - {{ c.name }}</option>{% endfor %}
         </select>
-        <button type="submit" class="btn btn-primary sm:col-span-2"><i data-lucide="user-plus" class="h-4 w-4"></i>Daftarkan Telegram ID</button>
+        <button type="submit" class="btn btn-primary sm:col-span-2"><i data-lucide="user-plus" class="h-4 w-4"></i>Tambah ID</button>
       </form>
 
-      <table class="table">
-        <thead><tr><th>Telegram ID</th><th>Nama</th><th>Role</th><th></th></tr></thead>
-        <tbody>
-          {% for t in tg_users %}
-          <tr>
-            <td class="font-mono text-xs">{{ t.telegram_user_id }}</td>
-            <td class="text-sm">{{ t.full_name or t.telegram_username or '-' }}</td>
-            <td><span class="badge {{ 'badge-purple' if t.role == 'admin' else 'badge-blue' }}">{{ t.role|upper }}</span></td>
-            <td class="text-right">
-              <button class="icon-btn text-rose-500" hx-post="/ai-telegram/telegram-users/{{ t.id }}/delete" hx-swap="none">
-                <i data-lucide="trash-2" class="h-4 w-4"></i>
-              </button>
-            </td>
-          </tr>
-          {% else %}
-          <tr><td colspan="4" class="text-center text-xs text-slate-500">Belum ada Telegram ID terdaftar.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Telegram ID</th><th>Nama</th><th>Role</th><th></th></tr></thead>
+          <tbody>
+            {% for t in tg_users %}
+            <tr>
+              <td class="font-mono text-xs whitespace-nowrap">{{ t.telegram_user_id }}</td>
+              <td class="text-sm">{{ t.full_name or t.telegram_username or '-' }}</td>
+              <td><span class="badge {{ 'badge-purple' if t.role == 'admin' else 'badge-blue' }}">{{ t.role|upper }}</span></td>
+              <td class="text-right">
+                <button class="icon-btn text-rose-500" hx-post="/ai-telegram/telegram-users/{{ t.id }}/delete" hx-swap="none">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-xs text-slate-500">Belum ada Telegram ID terdaftar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <div class="card !p-0 overflow-hidden">
-    <div class="px-5 py-4 font-semibold">Riwayat Perintah AI Agent</div>
-    <table class="table">
-      <thead><tr><th>Waktu</th><th>Channel</th><th>Perintah</th><th>Fungsi</th><th>Status</th><th>Hasil</th></tr></thead>
-      <tbody>
-        {% for l in ai_logs %}
-        <tr>
-          <td class="text-xs text-slate-500">{{ l.created_at|datetime }}</td>
-          <td><span class="badge badge-gray">{{ l.channel }}</span></td>
-          <td class="text-xs max-w-xs">{{ l.command_text }}</td>
-          <td class="font-mono text-xs">{{ l.function_name or '-' }}</td>
-          <td><span class="badge {{ 'badge-green' if 'executed' in l.status else ('badge-amber' if l.status == 'pending_approval' else 'badge-red') }}">{{ l.status }}</span></td>
-          <td class="text-xs whitespace-pre-line">{{ l.result_text }}</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="6" class="text-center text-slate-500">Belum ada log perintah AI.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="px-4 py-3.5 sm:px-5 font-semibold">Riwayat Perintah AI Agent</div>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Waktu</th><th>Channel</th><th>Perintah</th><th>Fungsi</th><th>Status</th><th>Hasil</th></tr></thead>
+        <tbody>
+          {% for l in ai_logs %}
+          <tr>
+            <td class="text-xs text-slate-500 whitespace-nowrap">{{ l.created_at|datetime }}</td>
+            <td><span class="badge badge-gray">{{ l.channel }}</span></td>
+            <td class="text-xs min-w-[160px] max-w-xs">{{ l.command_text }}</td>
+            <td class="font-mono text-xs whitespace-nowrap">{{ l.function_name or '-' }}</td>
+            <td><span class="badge {{ 'badge-green' if 'executed' in l.status else ('badge-amber' if l.status == 'pending_approval' else 'badge-red') }}">{{ l.status }}</span></td>
+            <td class="text-xs whitespace-pre-line min-w-[180px]">{{ l.result_text }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-slate-500">Belum ada log perintah AI.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 {% endblock %}

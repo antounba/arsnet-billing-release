@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.package import UNIT_MINUTES
 from app.utils.forms import empty_to_none, normalize_mac, parse_money, validate_ip
 
 
@@ -18,16 +19,36 @@ class VoucherBatchForm(BaseModel):
     same_user_pass: bool = False
     hotspot_profile: str = Field(default="", max_length=100)
     price: Decimal = Decimal(0)
+    duration_value: int | None = Field(default=None, ge=1)
+    duration_unit: str = "hours"
     duration_minutes: int | None = Field(default=None, ge=1)
+    quota_gb: float | None = Field(default=None, gt=0)
     quota_mb: int | None = Field(default=None, ge=1)
     rate_limit: str | None = Field(default=None, max_length=50)
     valid_days: int | None = Field(default=30, ge=1, le=365)
     comment: str | None = Field(default=None, max_length=200)
 
-    @field_validator("router_id", "package_id", "duration_minutes", "quota_mb", "valid_days", mode="before")
+    @field_validator("router_id", "package_id", "duration_value", "duration_minutes", "quota_gb", "quota_mb", "valid_days", mode="before")
     @classmethod
     def _opt_int(cls, v):
+        if isinstance(v, str):
+            v = v.replace(",", ".").strip()
         return empty_to_none(v)
+
+    @field_validator("duration_unit")
+    @classmethod
+    def _unit(cls, v: str) -> str:
+        if v not in UNIT_MINUTES:
+            raise ValueError("Satuan durasi tidak valid")
+        return v
+
+    @model_validator(mode="after")
+    def _convert_units(self):
+        if self.duration_value is not None and self.duration_value > 0:
+            self.duration_minutes = self.duration_value * UNIT_MINUTES[self.duration_unit]
+        if self.quota_gb is not None and self.quota_gb > 0:
+            self.quota_mb = max(1, int(round(self.quota_gb * 1024)))
+        return self
 
     @field_validator("rate_limit", "comment", mode="before")
     @classmethod

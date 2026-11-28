@@ -1,31 +1,40 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Invoice &amp; Billing{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Invoice &amp; Auto Billing</h1>
-      <p class="text-sm text-slate-500">Tagihan bulanan, pembayaran manual/QRIS, auto suspend, dan order auto voucher</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Invoice &amp; Billing</h1>
+        {{ page_tip('Kelola tagihan bulanan pelanggan. Klik tombol Bayar pada invoice untuk menerima pembayaran tunai/transfer, mencetak struk thermal/PDF, dan mengaktifkan kembali pelanggan otomatis saat lunas. Desain kuitansi dapat diubah di menu WhatsApp & Template -> tab Desain Visual.', 'Tips Invoice & Billing') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Tagihan bulanan, pembayaran tunai/QRIS, dan auto suspend</p>
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap gap-1.5 sm:gap-2">
       {% if current_user.has_permission('invoices.manage') %}
       <button class="btn btn-ghost" hx-post="/invoices/generate-monthly" hx-vals='{"period":"{{ current_period }}"}'
               hx-swap="none" hx-confirm="Generate tagihan bulanan periode {{ current_period }} untuk semua pelanggan aktif?">
-        <i data-lucide="calendar-plus" class="h-4 w-4"></i>Auto Billing {{ current_period }}
+        <i data-lucide="calendar-plus" class="h-4 w-4"></i>Auto Bill
       </button>
       <button class="btn btn-ghost text-amber-500" hx-post="/invoices/run-auto-suspend" hx-swap="none"
               hx-confirm="Jalankan pengecekan auto-suspend untuk pelanggan yang melewati grace period?">
-        <i data-lucide="shield-alert" class="h-4 w-4"></i>Proses Auto Suspend
+        <i data-lucide="shield-alert" class="h-4 w-4"></i>Suspend
       </button>
       {% endif %}
       {% if current_user.has_permission('vouchers.manage') %}
       <button class="btn btn-ghost" hx-get="/invoices/auto-voucher" hx-target="#modal-content">
-        <i data-lucide="qr-code" class="h-4 w-4"></i>Order Auto Voucher QRIS
+        <i data-lucide="qr-code" class="h-4 w-4"></i>QRIS
       </button>
+      {% endif %}
+      {% if current_user.has_permission('notifications.manage') %}
+      <a href="/notifications#desain" class="btn btn-ghost" title="Desain Kuitansi / Nota">
+        <i data-lucide="palette" class="h-4 w-4"></i>Desain
+      </a>
       {% endif %}
       {% if current_user.has_permission('invoices.manage') %}
       <button class="btn btn-primary" hx-get="/invoices/new" hx-target="#modal-content">
-        <i data-lucide="file-plus" class="h-4 w-4"></i>Buat Invoice
+        <i data-lucide="file-plus" class="h-4 w-4"></i>Buat
       </button>
       {% endif %}
     </div>

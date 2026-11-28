@@ -1,10 +1,14 @@
 {% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
 {% block title %}Pengaturan Sistem{% endblock %}
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-5">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengaturan Usaha, Lisensi &amp; Sistem</h1>
-    <p class="text-sm text-slate-500">Atur identitas toko/ISP (white-label), aturan billing, lisensi aplikasi, pembaruan sistem, dan pengguna</p>
+    <div class="flex items-center gap-2">
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengaturan Sistem</h1>
+      {{ page_tip('Ubah nama usaha/ISP dan footer kuitansi di sini agar langsung tampil di seluruh aplikasi dan struk. Super Admin juga dapat mengaktifkan lisensi, mengecek pembaruan, serta menambah akun Admin/Kasir.', 'Tips Pengaturan') }}
+    </div>
+    <p class="text-xs sm:text-sm text-slate-500">Identitas usaha (white-label), aturan billing, lisensi, pembaruan &amp; pengguna</p>
   </div>
 
   <div class="grid gap-6 lg:grid-cols-2">

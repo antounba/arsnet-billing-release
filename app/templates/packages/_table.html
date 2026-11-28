@@ -41,8 +41,8 @@
         </td>
         <td class="text-xs text-slate-500">
           {% if p.service_type == 'hotspot' %}
-            <div>Durasi: {{ format_minutes(p.duration_minutes) }}</div>
-            {% if p.quota_mb %}<div>Kuota: {{ p.quota_mb }} MB</div>{% endif %}
+            <div>Durasi: {{ p.duration_minutes|fmt_duration }}</div>
+            {% if p.quota_mb %}<div>Kuota: {{ p.quota_mb|fmt_quota }}</div>{% endif %}
           {% else %}Bulanan{% endif %}
         </td>
         <td>{{ usage.get(p.id, 0) }}</td>

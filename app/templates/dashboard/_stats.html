@@ -32,7 +32,8 @@
   {{ stat('Pelanggan Binding', stats.customers_binding|number, 'wifi', 'bg-purple-500/10 text-purple-500',
           stats.binding_online ~ ' online · ' ~ stats.binding_offline ~ ' offline', '/customers?service_type=binding') }}
   {{ stat('Router MikroTik', stats.routers_online ~ ' / ' ~ stats.routers_total, 'router', 'bg-sky-500/10 text-sky-500',
-          'online / total' ~ ((' · ' ~ stats.routers_offline ~ ' offline') if stats.routers_offline else ''), '/routers') }}
+          'online / total' ~ ((' · ' ~ stats.routers_offline ~ ' offline') if stats.routers_offline else ''),
+          '/routers' if current_user and current_user.has_permission('routers.view') else None) }}
 </div>
 
 <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -41,7 +42,9 @@
   {{ stat('Pelanggan Offline', stats.customers_offline|number, 'wifi-off', 'bg-rose-500/10 text-rose-500',
           stats.pppoe_offline ~ ' PPPoE · ' ~ stats.binding_offline ~ ' Binding', '/customers?conn=offline') }}
   {{ stat('Hotspot Binding', stats.bindings_total|number, 'link', 'bg-teal-500/10 text-teal-500',
-          'Perangkat terdaftar di router', '/bindings') }}
+          'Perangkat terdaftar di router',
+          '/bindings' if current_user and current_user.has_permission('bindings.view') else None) }}
   {{ stat('Hotspot Voucher', stats.vouchers_total|number, 'ticket', 'bg-indigo-500/10 text-indigo-500',
-          stats.vouchers_available ~ ' tersedia · ' ~ stats.vouchers_sold ~ ' terjual · ' ~ stats.vouchers_active ~ ' aktif', '/vouchers') }}
+          stats.vouchers_available ~ ' tersedia · ' ~ stats.vouchers_sold ~ ' terjual · ' ~ stats.vouchers_active ~ ' aktif',
+          '/vouchers' if current_user and current_user.has_permission('vouchers.view') else None) }}
 </div>

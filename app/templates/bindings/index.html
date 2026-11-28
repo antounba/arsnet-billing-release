@@ -7,6 +7,7 @@
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hotspot IP Binding</h1>
       <p class="text-sm text-slate-500">Manajemen IP Binding, DHCP Server Lease Statik, ARP Statik, dan tarik data langsung dari MikroTik</p>
     </div>
+    {% if current_user.has_permission('bindings.manage') %}
     <div class="flex flex-wrap items-center gap-2">
       {% if routers %}
       <form hx-post="/bindings/pull" hx-swap="none" hx-indicator="#global-loader" class="flex items-center gap-2">
@@ -27,6 +28,7 @@
         <i data-lucide="plus" class="h-4 w-4"></i>Tambah Binding
       </button>
     </div>
+    {% endif %}
   </div>
 
   {% if duplicate_macs %}

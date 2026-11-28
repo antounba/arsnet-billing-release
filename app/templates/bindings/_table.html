@@ -50,12 +50,14 @@
               <i data-lucide="user-plus" class="h-4 w-4"></i>
             </button>
             {% endif %}
+            {% if current_user.has_permission('bindings.manage') %}
             <button class="icon-btn" title="Sync MikroTik" hx-post="/bindings/{{ b.id }}/sync" hx-swap="none"><i data-lucide="refresh-cw" class="h-4 w-4"></i></button>
             <button class="icon-btn" title="Enable/Disable" hx-post="/bindings/{{ b.id }}/toggle" hx-swap="none"><i data-lucide="power" class="h-4 w-4"></i></button>
             <button class="icon-btn" title="Edit" hx-get="/bindings/{{ b.id }}/edit" hx-target="#modal-content"><i data-lucide="pencil" class="h-4 w-4"></i></button>
             <button class="icon-btn text-rose-500" title="Hapus" hx-post="/bindings/{{ b.id }}/delete" hx-swap="none" hx-confirm="Hapus binding {{ b.mac_address }}?">
               <i data-lucide="trash-2" class="h-4 w-4"></i>
             </button>
+            {% endif %}
           </div>
         </td>
       </tr>
@@ -66,8 +68,10 @@
 {{ pagination(page, '/bindings', 'binding-table', filters) }}
 {% else %}
 {% call empty_state('Belum ada Hotspot Binding', 'Tambahkan perangkat MAC address untuk Hotspot IP Binding.', 'wifi') %}
+  {% if current_user.has_permission('bindings.manage') %}
   <button class="btn btn-primary mt-4" hx-get="/bindings/new" hx-target="#modal-content">
     <i data-lucide="plus" class="h-4 w-4"></i>Tambah Binding
   </button>
+  {% endif %}
 {% endcall %}
 {% endif %}

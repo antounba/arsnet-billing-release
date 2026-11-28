@@ -70,7 +70,7 @@ def list_page(
     router_id: str = "",
     binding_type: str = "",
     page: int = 1,
-    user: User = Depends(require_permission("bindings.manage")),
+    user: User = Depends(require_permission("bindings.view")),
     db: Session = Depends(get_db),
 ):
     result = binding_service.list_bindings(

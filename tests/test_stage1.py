@@ -75,7 +75,11 @@ def test_login_logout_and_password_change(client):
 def test_rbac_kasir_cannot_manage_packages_or_delete_customers(client):
     csrf = login_as(client, "kasir", "Kasir1234!")
     assert client.get("/packages").status_code == 200
+    assert client.get("/bindings").status_code == 200
+    assert client.get("/customers?service_type=binding").status_code == 200
+    assert client.get("/bindings/new", follow_redirects=False).status_code == 403
     assert client.get("/packages/new", follow_redirects=False).status_code == 403
+    assert client.get("/backups", follow_redirects=False).status_code == 403
     assert (
         client.post(
             "/packages",

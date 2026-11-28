@@ -58,17 +58,24 @@
         {%- endmacro %}
         <div class="nav-section" x-show="!collapsed || mobileOpen">Utama</div>
         {{ nav('/', 'layout-dashboard', 'Dashboard', 'dashboard', 'dashboard.view') }}
+
+        {% if current_user and (current_user.has_permission('customers.view') or current_user.has_permission('packages.view') or current_user.has_permission('routers.view') or current_user.has_permission('vouchers.view') or current_user.has_permission('bindings.view')) %}
         <div class="nav-section" x-show="!collapsed || mobileOpen">Layanan &amp; Jaringan</div>
         {{ nav('/customers', 'users', 'Pelanggan', 'customers', 'customers.view') }}
+        {{ nav('/bindings', 'wifi', 'Hotspot Binding', 'bindings', 'bindings.view') }}
+        {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view') }}
         {{ nav('/packages', 'package', 'Paket Internet', 'packages', 'packages.view') }}
         {{ nav('/routers', 'router', 'Router MikroTik', 'routers', 'routers.view') }}
-        {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view') }}
-        {{ nav('/bindings', 'wifi', 'Hotspot Binding', 'bindings', 'bindings.manage') }}
+        {% endif %}
+
+        {% if current_user and (current_user.has_permission('invoices.view') or current_user.has_permission('notifications.manage') or current_user.has_permission('settings.manage')) %}
         <div class="nav-section" x-show="!collapsed || mobileOpen">Keuangan &amp; Otomasi</div>
         {{ nav('/invoices', 'receipt', 'Invoice & Billing', 'invoices', 'invoices.view') }}
         {{ nav('/notifications', 'message-square', 'WhatsApp Fonnte', 'notifications', 'notifications.manage') }}
         {{ nav('/ai-telegram', 'bot', 'Telegram & AI Agent', 'ai_telegram', 'settings.manage') }}
-        <div class="nav-section" x-show="!collapsed || mobileOpen">Sistem</div>
+        {% endif %}
+
+        <div class="nav-section" x-show="!collapsed || mobileOpen">Sistem &amp; Akun</div>
         {{ nav('/settings', 'settings', 'Pengaturan', 'settings', 'settings.manage') }}
         {{ nav('/backups', 'database-backup', 'Backup & Restore', 'backups', 'backups.manage') }}
         {{ nav('/audit', 'shield-check', 'Audit Log', 'audit', 'audit.view') }}

@@ -32,6 +32,7 @@ PERMISSIONS: dict[str, str] = {
     "routers.manage": "Kelola router",
     "vouchers.view": "Melihat voucher",
     "vouchers.manage": "Kelola voucher",
+    "bindings.view": "Melihat hotspot binding",
     "bindings.manage": "Kelola hotspot binding",
     "invoices.view": "Melihat invoice",
     "invoices.manage": "Kelola invoice",
@@ -45,7 +46,10 @@ PERMISSIONS: dict[str, str] = {
 
 ROLES: dict[str, tuple[str, list[str]]] = {
     "superadmin": ("Super Admin", list(PERMISSIONS)),
-    "admin": ("Admin", [p for p in PERMISSIONS if p != "users.manage"]),
+    "admin": (
+        "Admin",
+        [p for p in PERMISSIONS if p not in ("users.manage", "backups.manage")],
+    ),
     "kasir": (
         "Kasir",
         [
@@ -54,6 +58,7 @@ ROLES: dict[str, tuple[str, list[str]]] = {
             "packages.view",
             "vouchers.view",
             "vouchers.manage",
+            "bindings.view",
             "invoices.view",
             "invoices.manage",
             "payments.manage",
@@ -68,6 +73,7 @@ ROLES: dict[str, tuple[str, list[str]]] = {
             "routers.view",
             "routers.manage",
             "vouchers.view",
+            "bindings.view",
             "bindings.manage",
         ],
     ),
@@ -154,10 +160,15 @@ def seed_rbac(db: Session) -> None:
         if role is None:
             role = Role(name=name, label=label)
             db.add(role)
-            # Only assign defaults when the role is created, so admin customisations persist.
             role.permissions = [existing[c] for c in perms]
         elif name == "superadmin":
             role.permissions = [existing[c] for c in perms]
+        else:
+            # Ensure newly introduced read permission (bindings.view) is granted to existing roles
+            if "bindings.view" in perms and "bindings.view" not in role.permission_codes:
+                role.permissions.append(existing["bindings.view"])
+            if name == "admin" and "backups.manage" in role.permission_codes:
+                role.permissions = [p for p in role.permissions if p.code != "backups.manage"]
     db.commit()
 
 

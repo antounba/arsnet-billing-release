@@ -1,0 +1,85 @@
+{% from "partials/_macros.html" import empty_state, pagination %}
+
+{% if page.items %}
+<div class="overflow-x-auto">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Nama Paket</th>
+        <th>Layanan</th>
+        <th>Kecepatan</th>
+        <th>Profil MikroTik</th>
+        <th>Harga</th>
+        <th>Durasi / Kuota</th>
+        <th>Dipakai</th>
+        <th>Status</th>
+        <th class="text-right">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in page.items %}
+      <tr>
+        <td>
+          <div class="font-semibold text-slate-900 dark:text-white">{{ p.name }}</div>
+          {% if p.description %}<div class="text-xs text-slate-500 truncate max-w-xs">{{ p.description }}</div>{% endif %}
+        </td>
+        <td>
+          {% if p.service_type == 'pppoe' %}<span class="badge badge-blue">PPPoE</span>
+          {% else %}<span class="badge badge-purple">Hotspot</span>{% endif %}
+        </td>
+        <td>
+          <div class="text-sm">{{ p.speed_label }}</div>
+          <div class="font-mono text-xs text-slate-500">{{ p.rate_limit }}</div>
+        </td>
+        <td>
+          <div class="font-mono text-xs">{{ p.mikrotik_profile }}</div>
+          {% if p.queue_name %}<div class="text-xs text-slate-500">Queue: {{ p.queue_name }}</div>{% endif %}
+        </td>
+        <td class="font-semibold">
+          {% if p.service_type == 'pppoe' %}{{ p.monthly_price|rupiah }}<span class="text-xs font-normal text-slate-500">/bln</span>
+          {% else %}{{ p.voucher_price|rupiah }}{% endif %}
+        </td>
+        <td class="text-xs text-slate-500">
+          {% if p.service_type == 'hotspot' %}
+            <div>Durasi: {{ format_minutes(p.duration_minutes) }}</div>
+            {% if p.quota_mb %}<div>Kuota: {{ p.quota_mb }} MB</div>{% endif %}
+          {% else %}Bulanan{% endif %}
+        </td>
+        <td>{{ usage.get(p.id, 0) }}</td>
+        <td>
+          {% if p.status == 'active' %}<span class="badge badge-green">Aktif</span>
+          {% else %}<span class="badge badge-gray">Nonaktif</span>{% endif %}
+        </td>
+        <td>
+          {% if current_user.has_permission('packages.manage') %}
+          <div class="flex justify-end gap-1">
+            <button class="icon-btn" title="Edit" hx-get="/packages/{{ p.id }}/edit" hx-target="#modal-content" hx-indicator="#global-loader">
+              <i data-lucide="pencil" class="h-4 w-4"></i>
+            </button>
+            <button class="icon-btn" title="{{ 'Nonaktifkan' if p.status == 'active' else 'Aktifkan' }}"
+                    hx-post="/packages/{{ p.id }}/status" hx-swap="none">
+              <i data-lucide="{{ 'pause-circle' if p.status == 'active' else 'play-circle' }}" class="h-4 w-4"></i>
+            </button>
+            <button class="icon-btn text-rose-500 hover:!bg-rose-500/10" title="Hapus"
+                    hx-post="/packages/{{ p.id }}/delete" hx-swap="none"
+                    hx-confirm="Hapus paket {{ p.name }}?">
+              <i data-lucide="trash-2" class="h-4 w-4"></i>
+            </button>
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, '/packages', 'package-table', filters) }}
+{% else %}
+{% call empty_state('Belum ada paket internet', 'Buat paket PPPoE atau Hotspot agar siap dipilih untuk pelanggan dan voucher.', 'package') %}
+  {% if current_user.has_permission('packages.manage') %}
+  <button class="btn btn-primary mt-4" hx-get="/packages/new" hx-target="#modal-content">
+    <i data-lucide="plus" class="h-4 w-4"></i>Tambah Paket
+  </button>
+  {% endif %}
+{% endcall %}
+{% endif %}

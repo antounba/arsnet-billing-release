@@ -1,0 +1,35 @@
+{% extends "layouts/base.html" %}
+{% block title %}Profil & Keamanan{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Profil & Keamanan</h1>
+    <p class="text-sm text-slate-500">Informasi akun dan penggantian password</p>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-4">
+      <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary text-xl font-bold text-white">
+        {{ (current_user.full_name or current_user.username)[:1]|upper }}
+      </div>
+      <div>
+        <div class="text-lg font-semibold">{{ current_user.full_name }}</div>
+        <div class="text-sm text-slate-500">@{{ current_user.username }} · {{ current_user.role.label }}</div>
+        <div class="text-xs text-slate-500">Login terakhir: {{ current_user.last_login_at|datetime }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="font-semibold text-slate-900 dark:text-white">Ganti Password</h2>
+    <p class="mb-5 text-sm text-slate-500">Minimal 8 karakter, kombinasi huruf dan angka/simbol. Sesi di perangkat lain akan dikeluarkan.</p>
+    <form hx-post="/profile/password" hx-swap="none" class="grid gap-4 sm:grid-cols-3"
+          hx-on::after-request="if(event.detail.xhr.getResponseHeader('HX-Trigger')?.includes('passwordChanged')) this.reset()">
+      <div><label class="label">Password saat ini</label><input type="password" name="current_password" class="input" required autocomplete="current-password"></div>
+      <div><label class="label">Password baru</label><input type="password" name="new_password" class="input" required minlength="8" autocomplete="new-password"></div>
+      <div><label class="label">Ulangi password baru</label><input type="password" name="confirm_password" class="input" required minlength="8" autocomplete="new-password"></div>
+      <div class="sm:col-span-3 flex justify-end"><button class="btn btn-primary"><i data-lucide="key-round" class="h-4 w-4"></i>Simpan Password</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

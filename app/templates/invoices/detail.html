@@ -1,0 +1,147 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ inv.invoice_number }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div class="flex items-center gap-3">
+      <a href="/invoices" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="h-4 w-4"></i>Kembali</a>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-2xl font-bold font-mono text-slate-900 dark:text-white">{{ inv.invoice_number }}</h1>
+          <span class="badge {{ 'badge-green' if inv.status == 'paid' else ('badge-red' if inv.status == 'overdue' else 'badge-amber') }}">{{ inv.status|upper }}</span>
+        </div>
+        <p class="text-sm text-slate-500">Terbit {{ inv.issue_date|date }} · Jatuh tempo {{ inv.due_date|date }}</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if inv.status not in ('paid', 'cancelled') and current_user.has_permission('invoices.manage') %}
+      <button class="btn btn-ghost" hx-get="/invoices/{{ inv.id }}/edit" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="pencil" class="h-4 w-4"></i>Edit Invoice
+      </button>
+      {% endif %}
+      {% if inv.status == 'paid' and payments %}
+      {% set last_pay = payments[0] %}
+      <a href="/print/receipt/{{ last_pay.id }}/thermal?width=58" target="_blank" class="btn btn-ghost"><i data-lucide="printer" class="h-4 w-4"></i>Thermal 58mm</a>
+      <a href="/print/receipt/{{ last_pay.id }}/thermal?width=80" target="_blank" class="btn btn-ghost"><i data-lucide="printer" class="h-4 w-4"></i>Thermal 80mm</a>
+      <a href="/print/receipt/{{ last_pay.id }}/pdf" target="_blank" class="btn btn-primary"><i data-lucide="file-down" class="h-4 w-4"></i>Download PDF</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="card lg:col-span-2 space-y-4">
+      <div class="flex justify-between text-sm">
+        <div>
+          <div class="text-xs text-slate-500">Tagihan Untuk</div>
+          <div class="font-semibold text-base">{{ customer.name if customer else (inv.buyer_name or 'Pembeli') }}</div>
+          <div class="text-xs text-slate-500">{{ customer.phone if customer else (inv.buyer_phone or '-') }}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-xs text-slate-500">Sisa Tagihan</div>
+          <div class="text-2xl font-bold {{ 'text-emerald-500' if inv.outstanding == 0 else 'text-rose-500' }}">{{ inv.outstanding|rupiah }}</div>
+        </div>
+      </div>
+
+      <table class="table">
+        <thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Harga</th><th class="text-right">Subtotal</th></tr></thead>
+        <tbody>
+          {% for it in inv.items %}
+          <tr>
+            <td>{{ it.description }}</td>
+            <td class="text-right">{{ it.qty }}</td>
+            <td class="text-right">{{ it.unit_price|rupiah }}</td>
+            <td class="text-right font-semibold">{{ it.amount|rupiah }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="font-bold"><td colspan="3" class="text-right">TOTAL</td><td class="text-right">{{ inv.total|rupiah }}</td></tr>
+          <tr><td colspan="3" class="text-right text-slate-500">Sudah Dibayar</td><td class="text-right text-emerald-500 font-semibold">{{ inv.amount_paid|rupiah }}</td></tr>
+        </tfoot>
+      </table>
+
+      {% if vouchers %}
+      <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+        <div class="font-semibold text-emerald-600 dark:text-emerald-400 mb-2">Voucher Terbit ({{ vouchers|length }})</div>
+        <div class="grid gap-2 sm:grid-cols-2">
+          {% for v in vouchers %}
+          <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 font-mono text-xs">
+            <div>User: <b>{{ v.username }}</b></div>
+            <div>Pass: <b>{{ reveal_password(v) }}</b></div>
+            <div class="text-slate-500">Profil: {{ v.hotspot_profile }} · Sync: {{ v.sync_status }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="space-y-4">
+      {% if inv.status not in ('paid', 'cancelled') and current_user.has_permission('payments.manage') %}
+      <div class="card space-y-4">
+        <h2 class="font-semibold">Catat Pembayaran Manual</h2>
+        <form hx-post="/invoices/{{ inv.id }}/pay" hx-swap="none" class="space-y-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <label class="label">Nominal (Rp)</label>
+            <input type="text" name="amount" value="{{ inv.outstanding|int }}" inputmode="numeric" data-money="1" class="input" required>
+          </div>
+          <div>
+            <label class="label">Metode</label>
+            <select name="method" class="select">
+              <option value="cash">Tunai (Cash)</option>
+              <option value="transfer">Transfer Bank</option>
+              <option value="qris">QRIS Manual</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Catatan</label>
+            <input type="text" name="notes" class="input" placeholder="Opsional">
+          </div>
+          <button type="submit" class="btn btn-primary w-full"><i data-lucide="check-circle" class="h-4 w-4"></i>Terima Pembayaran</button>
+        </form>
+      </div>
+
+      <div class="card space-y-3">
+        <h2 class="font-semibold">Pembayaran QRIS Dinamis</h2>
+        {% if pending_qris and qr_uri %}
+        <div class="text-center space-y-2">
+          <img src="{{ qr_uri }}" alt="QRIS" class="mx-auto h-48 w-48 rounded-xl border border-slate-200 bg-white p-2">
+          <div class="text-xs font-mono text-slate-500">Ref: {{ pending_qris.provider_ref }}</div>
+          <div class="text-xs text-amber-500">Menunggu konfirmasi resmi webhook {{ pending_qris.provider|upper }} · Exp: {{ pending_qris.expires_at|datetime }}</div>
+        </div>
+        {% else %}
+        <form hx-post="/invoices/{{ inv.id }}/qris" hx-swap="none" class="space-y-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <select name="provider" class="select">
+            <option value="midtrans">Midtrans QRIS</option>
+            <option value="xendit">Xendit QRIS</option>
+          </select>
+          <button type="submit" class="btn btn-ghost w-full"><i data-lucide="qr-code" class="h-4 w-4"></i>Generate QRIS</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="card !p-0 overflow-hidden">
+        <div class="px-5 py-4 font-semibold">Riwayat Transaksi</div>
+        <table class="table">
+          <thead><tr><th>No</th><th>Metode</th><th>Nominal</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="font-mono text-xs">{{ p.payment_number }}</td>
+              <td class="text-xs">{{ p.method|upper }}</td>
+              <td class="text-xs font-semibold">{{ p.amount|rupiah }}</td>
+              <td><span class="badge {{ 'badge-green' if p.status == 'success' else 'badge-amber' }}">{{ p.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-slate-500 text-xs">Belum ada pembayaran.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

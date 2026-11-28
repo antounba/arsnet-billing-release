@@ -1,0 +1,96 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{% set is_edit = package is not none %}
+
+{{ modal_header('Edit Paket ' ~ package.name if is_edit else 'Tambah Paket Internet',
+                'Atur kecepatan, harga, dan pemetaan profil MikroTik') }}
+
+<form hx-post="{{ '/packages/' ~ package.id ~ '/edit' if is_edit else '/packages' }}"
+      hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-5"
+      x-data="{
+        type: '{{ values.get('service_type', 'pppoe') }}',
+        dv: '{{ values.get('duration_value', '') }}',
+        du: '{{ values.get('duration_unit', 'hours') }}'
+      }">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field('name', 'Nama Paket', values, errors, required=True, placeholder='Contoh: Rumah 10 Mbps') }}
+    <div>
+      <label class="label" for="f-service_type">Jenis Layanan <span class="text-rose-500">*</span></label>
+      <select id="f-service_type" name="service_type" x-model="type" class="select {{ 'is-invalid' if errors.get('service_type') }}">
+        <option value="pppoe">PPPoE (Pelanggan Bulanan)</option>
+        <option value="hotspot">Hotspot (Voucher / Binding)</option>
+      </select>
+      {% if errors.get('service_type') %}<p class="field-error">{{ errors.get('service_type') }}</p>{% endif %}
+    </div>
+
+    {{ field('download_mbps', 'Kecepatan Download (Mbps)', values, errors, type='number', placeholder='10', attrs='min="0" step="0.5"') }}
+    {{ field('upload_mbps', 'Kecepatan Upload (Mbps)', values, errors, type='number', placeholder='5', attrs='min="0" step="0.5"') }}
+
+    <div x-show="type === 'pppoe'">
+      {{ field('monthly_price', 'Harga Bulanan (Rp)', values, errors, type='text', placeholder='150.000', attrs='inputmode="numeric" data-money="1"') }}
+    </div>
+    <div x-show="type === 'hotspot'" x-cloak>
+      {{ field('voucher_price', 'Harga Voucher (Rp)', values, errors, type='text', placeholder='5.000', attrs='inputmode="numeric" data-money="1"') }}
+    </div>
+
+    {{ select('status', 'Status Paket', values, errors, [('active', 'Aktif'), ('inactive', 'Nonaktif')]) }}
+
+    {{ field('mikrotik_profile', 'Nama Profil MikroTik', values, errors, required=True, placeholder='paket-10m',
+             hint='Nama PPP Profile atau Hotspot User Profile di RouterOS') }}
+    {{ field('queue_name', 'Simple Queue / Parent (Opsional)', values, errors, placeholder='parent-queue') }}
+  </div>
+
+  <!-- Hotspot options -->
+  <div x-show="type === 'hotspot'" x-cloak class="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+    <div>
+      <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Preset Durasi Cepat</div>
+      <div class="flex flex-wrap gap-1.5">
+        {% for label, val, unit in presets %}
+        <button type="button" class="btn btn-ghost btn-sm" @click="dv='{{ val }}'; du='{{ unit }}'">{{ label }}</button>
+        {% endfor %}
+        <button type="button" class="btn btn-ghost btn-sm" @click="dv=''; du='hours'">Unlimited</button>
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label class="label">Durasi Aktif</label>
+        <div class="flex gap-2">
+          <input type="number" name="duration_value" x-model="dv" min="1" class="input w-24" placeholder="-">
+          <select name="duration_unit" x-model="du" class="select">
+            <option value="minutes">Menit</option>
+            <option value="hours">Jam</option>
+            <option value="days">Hari</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="label">Masa Berlaku</label>
+        <div class="flex gap-2">
+          <input type="number" name="validity_value" value="{{ values.get('validity_value', '') }}" min="1" class="input w-24" placeholder="-">
+          <select name="validity_unit" class="select">
+            <option value="hours" {{ 'selected' if values.get('validity_unit') == 'hours' }}>Jam</option>
+            <option value="days" {{ 'selected' if values.get('validity_unit', 'days') == 'days' }}>Hari</option>
+          </select>
+        </div>
+      </div>
+      {{ field('quota_mb', 'Kuota (MB, Opsional)', values, errors, type='number', placeholder='Kosong = unlimited', attrs='min="1"') }}
+    </div>
+  </div>
+
+  <div>
+    <label class="label" for="f-description">Keterangan</label>
+    <textarea id="f-description" name="description" rows="2" class="textarea" placeholder="Catatan paket (opsional)">{{ values.get('description', '') }}</textarea>
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary">
+      <i data-lucide="save" class="h-4 w-4"></i>{{ 'Simpan Perubahan' if is_edit else 'Simpan Paket' }}
+    </button>
+  </div>
+</form>

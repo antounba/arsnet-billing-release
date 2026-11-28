@@ -1,0 +1,66 @@
+{% extends "layouts/base.html" %}
+{% block title %}Pelanggan{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pelanggan Bulanan</h1>
+      <p class="text-sm text-slate-500">Kelola pelanggan Hotspot Binding maupun PPPoE, tarif bulanan, dan status layanan</p>
+    </div>
+    {% if current_user.has_permission('customers.manage') %}
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary" hx-get="/customers/new?service_type=binding" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="wifi" class="h-4 w-4"></i>Tambah Pelanggan Binding
+      </button>
+      <button class="btn btn-ghost" hx-get="/customers/new?service_type=pppoe" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="user-plus" class="h-4 w-4"></i>Tambah PPPoE
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card !p-4">
+    <form id="customer-filter" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
+          hx-get="/customers" hx-target="#customer-table" hx-push-url="true" hx-indicator="#global-loader"
+          hx-trigger="submit, change from:select, input changed delay:350ms from:input[name='q']">
+      <div class="relative lg:col-span-2">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari nama, ID (RTN-...), WA, MAC, IP, username…" class="input pl-9">
+      </div>
+      <select name="service_type" class="select">
+        <option value="">Semua Layanan</option>
+        <option value="binding" {{ 'selected' if filters.service_type == 'binding' }}>Hotspot Binding</option>
+        <option value="pppoe" {{ 'selected' if filters.service_type == 'pppoe' }}>PPPoE</option>
+      </select>
+      <select name="package_id" class="select">
+        <option value="">Semua Paket</option>
+        {% for p in packages %}
+        <option value="{{ p.id }}" {{ 'selected' if filters.package_id|string == p.id|string }}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="status" class="select">
+        <option value="">Semua Status</option>
+        {% for k, label in statuses.items() %}
+        <option value="{{ k }}" {{ 'selected' if filters.status == k }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <div class="flex gap-2">
+        <select name="conn" class="select flex-1">
+          <option value="">Semua Koneksi</option>
+          <option value="online" {{ 'selected' if filters.conn == 'online' }}>Online</option>
+          <option value="offline" {{ 'selected' if filters.conn == 'offline' }}>Offline</option>
+          <option value="unknown" {{ 'selected' if filters.conn == 'unknown' }}>Belum dimonitor</option>
+        </select>
+        {% if filters.q or filters.status or filters.service_type or filters.package_id or filters.conn or filters.router_id %}
+        <a href="/customers" class="btn btn-ghost" title="Reset filter"><i data-lucide="rotate-ccw" class="h-4 w-4"></i></a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div id="customer-table" class="card !p-0 overflow-hidden table-wrap"
+       hx-get="/customers" hx-trigger="customersChanged from:body" hx-include="#customer-filter" hx-indicator="#global-loader">
+    {% include "customers/_table.html" %}
+  </div>
+</div>
+{% endblock %}

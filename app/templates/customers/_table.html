@@ -1,0 +1,102 @@
+{% from "partials/_macros.html" import customer_status, conn_status, empty_state, pagination %}
+
+{% if page.items %}
+<div class="overflow-x-auto">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Pelanggan</th>
+        <th>Layanan (Binding / PPPoE)</th>
+        <th>Tarif Bulanan</th>
+        <th>Router</th>
+        <th>Koneksi / Sync</th>
+        <th>Status</th>
+        <th class="text-right">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in page.items %}
+      {% set p = c.pppoe %}
+      {% set b = c.primary_binding %}
+      <tr>
+        <td>
+          <a href="/customers/{{ c.id }}" class="font-semibold text-slate-900 hover:text-primary dark:text-white">{{ c.name }}</a>
+          <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span class="font-mono">{{ c.customer_code }}</span>
+            {% if c.phone %}<span>· {{ c.phone }}</span>{% endif %}
+            <span>· Tempo tgl {{ c.due_day }}</span>
+          </div>
+        </td>
+        <td>
+          {% if c.service_type == 'binding' and b %}
+          <div class="flex items-center gap-1.5">
+            <span class="badge badge-purple">BINDING</span>
+            <span class="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">{{ b.mac_address }}</span>
+          </div>
+          <div class="text-xs text-slate-500 font-mono">
+            {{ b.ip_address or 'IP auto' }} · {{ b.binding_type|upper }}{% if b.hotspot_profile %} · {{ b.hotspot_profile }}{% endif %}
+          </div>
+          {% elif p %}
+          <div class="flex items-center gap-1.5">
+            <span class="badge badge-blue">PPPoE</span>
+            <span class="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">{{ p.username }}</span>
+          </div>
+          <div class="text-xs text-slate-500">
+            {{ p.active_ip or p.ip_address or 'IP dinamis' }}
+            {% if p.uptime %} · {{ p.uptime }}{% endif %}
+          </div>
+          {% else %}<span class="text-xs text-slate-400">-</span>{% endif %}
+        </td>
+        <td>
+          <div class="font-semibold">{{ c.monthly_fee|rupiah }}/bln</div>
+          {% if p and p.package %}
+          <div class="text-xs text-slate-500">{{ p.package.name }} · {{ p.package.speed_label }}</div>
+          {% elif b %}
+          <div class="text-xs text-slate-500">Hotspot Binding</div>
+          {% endif %}
+        </td>
+        <td class="text-sm">
+          {% if p and p.router %}{{ p.router.name }}
+          {% elif b and b.router_id %}Router #{{ b.router_id }}
+          {% else %}Belum dipilih{% endif %}
+        </td>
+        <td>
+          {% if c.service_type == 'binding' and b %}
+            <span class="badge {{ 'badge-green' if b.sync_status == 'synced' else 'badge-amber' }}">{{ b.sync_status }}</span>
+          {% else %}
+            {{ conn_status(p) }}
+          {% endif %}
+        </td>
+        <td>{{ customer_status(c.status) }}</td>
+        <td>
+          <div class="flex justify-end gap-1">
+            <a href="/customers/{{ c.id }}" class="icon-btn" title="Detail &amp; Riwayat"><i data-lucide="eye" class="h-4 w-4"></i></a>
+            {% if current_user.has_permission('customers.manage') %}
+            <button class="icon-btn" title="Edit" hx-get="/customers/{{ c.id }}/edit" hx-target="#modal-content" hx-indicator="#global-loader">
+              <i data-lucide="pencil" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
+            {% if current_user.has_permission('customers.delete') %}
+            <button class="icon-btn text-rose-500 hover:!bg-rose-500/10" title="Hapus"
+                    hx-post="/customers/{{ c.id }}/delete" hx-swap="none"
+                    hx-confirm="Hapus pelanggan {{ c.name }} ({{ c.customer_code }})? Semua perangkat Hotspot Binding terkait di database &amp; MikroTik (IP Binding, DHCP Lease, ARP) juga akan ikut dihapus!">
+              <i data-lucide="trash-2" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, '/customers', 'customer-table', filters) }}
+{% else %}
+{% call empty_state('Belum ada pelanggan', 'Tambahkan pelanggan PPPoE pertama atau ubah kata kunci filter Anda.', 'users') %}
+  {% if current_user.has_permission('customers.manage') %}
+  <button class="btn btn-primary mt-4" hx-get="/customers/new" hx-target="#modal-content">
+    <i data-lucide="user-plus" class="h-4 w-4"></i>Tambah Pelanggan
+  </button>
+  {% endif %}
+{% endcall %}
+{% endif %}

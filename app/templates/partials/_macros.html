@@ -1,0 +1,83 @@
+{# Reusable UI macros #}
+
+{% macro field(name, label, values, errors, type='text', placeholder='', required=False, hint='', attrs='') -%}
+<div>
+  <label class="label" for="f-{{ name }}">{{ label }}{% if required %} <span class="text-rose-500">*</span>{% endif %}</label>
+  <input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, '') if values.get(name) is not none else '' }}"
+         placeholder="{{ placeholder }}" class="input {{ 'is-invalid' if errors.get(name) }}" {{ 'required' if required }} {{ attrs|safe }}>
+  {% if errors.get(name) %}<p class="field-error">{{ errors.get(name) }}</p>{% elif hint %}<p class="hint">{{ hint }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, values, errors, options, required=False, placeholder=None, hint='') -%}
+<div>
+  <label class="label" for="f-{{ name }}">{{ label }}{% if required %} <span class="text-rose-500">*</span>{% endif %}</label>
+  <select id="f-{{ name }}" name="{{ name }}" class="select {{ 'is-invalid' if errors.get(name) }}" {{ 'required' if required }}>
+    {% if placeholder is not none %}<option value="">{{ placeholder }}</option>{% endif %}
+    {% for val, text in options %}
+      <option value="{{ val }}" {{ 'selected' if values.get(name)|string == val|string }}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if errors.get(name) %}<p class="field-error">{{ errors.get(name) }}</p>{% elif hint %}<p class="hint">{{ hint }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro customer_status(status) -%}
+  {% if status == 'active' %}<span class="badge badge-green">Aktif</span>
+  {% elif status == 'suspended' %}<span class="badge badge-amber">Suspend</span>
+  {% else %}<span class="badge badge-gray">Berhenti</span>{% endif %}
+{%- endmacro %}
+
+{% macro conn_status(p) -%}
+  {% if not p %}<span class="badge badge-gray">-</span>
+  {% elif p.conn_status == 'online' %}<span class="badge badge-green"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Online</span>
+  {% elif p.conn_status == 'offline' %}<span class="badge badge-red"><span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>Offline</span>
+  {% else %}<span class="badge badge-gray" title="Status koneksi diisi oleh monitoring router">Belum dimonitor</span>{% endif %}
+{%- endmacro %}
+
+{% macro empty_state(title, message, icon='inbox') -%}
+<div class="flex flex-col items-center justify-center py-14 text-center">
+  <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
+    <i data-lucide="{{ icon }}" class="h-7 w-7"></i>
+  </div>
+  <h3 class="font-semibold text-slate-700 dark:text-slate-200">{{ title }}</h3>
+  <p class="mt-1 max-w-sm text-sm text-slate-500">{{ message }}</p>
+  {{ caller() if caller }}
+</div>
+{%- endmacro %}
+
+{% macro pagination(page, base_url, target, filters) -%}
+{% if page.total > 0 %}
+<div class="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-slate-800 sm:flex-row">
+  <div class="text-slate-500">Menampilkan <b>{{ page.start }}</b>–<b>{{ page.end }}</b> dari <b>{{ page.total }}</b> data</div>
+  {% if page.pages > 1 %}
+  <nav class="flex items-center gap-1">
+    {% set qs = [] %}
+    {% for k, v in filters.items() if v %}{% set _ = qs.append(k ~ '=' ~ (v|urlencode)) %}{% endfor %}
+    {% set prefix = base_url ~ '?' ~ (qs|join('&')) ~ ('&' if qs else '') %}
+    <button class="btn btn-ghost btn-sm" {{ 'disabled' if not page.has_prev }}
+            hx-get="{{ prefix }}page={{ page.page - 1 }}" hx-target="#{{ target }}" hx-push-url="true">‹</button>
+    {% for p in page.page_range() %}
+      {% if p is none %}<span class="px-2 text-slate-400">…</span>
+      {% else %}
+      <button class="btn btn-sm {{ 'btn-primary' if p == page.page else 'btn-ghost' }}"
+              hx-get="{{ prefix }}page={{ p }}" hx-target="#{{ target }}" hx-push-url="true">{{ p }}</button>
+      {% endif %}
+    {% endfor %}
+    <button class="btn btn-ghost btn-sm" {{ 'disabled' if not page.has_next }}
+            hx-get="{{ prefix }}page={{ page.page + 1 }}" hx-target="#{{ target }}" hx-push-url="true">›</button>
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro modal_header(title, subtitle='') -%}
+<div class="flex items-start justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+  <div>
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ title }}</h2>
+    {% if subtitle %}<p class="text-sm text-slate-500">{{ subtitle }}</p>{% endif %}
+  </div>
+  <button type="button" class="icon-btn" onclick="window.__layout.closeModal()"><i data-lucide="x" class="h-5 w-5"></i></button>
+</div>
+{%- endmacro %}

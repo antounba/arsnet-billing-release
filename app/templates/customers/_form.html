@@ -1,0 +1,192 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{% set is_edit = customer is not none %}
+{% set cur_stype = values.get('service_type', 'binding') %}
+
+{{ modal_header('Edit Pelanggan ' ~ customer.customer_code if is_edit else 'Tambah Pelanggan Bulanan',
+                'Mendukung pelanggan Hotspot Binding (MAC/IP) maupun PPPoE') }}
+
+<form hx-post="{{ '/customers/' ~ customer.id ~ '/edit' if is_edit else '/customers' }}"
+      hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-5"
+      x-data="{ stype: '{{ cur_stype }}', btype: '{{ values.get('binding_type', 'bypassed') }}' }">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" id="f-exclude_id" name="exclude_id" value="{{ customer.primary_binding.id if (is_edit and customer.primary_binding) else '' }}">
+
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <!-- Jenis Layanan -->
+  <div class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 p-1.5 dark:border-slate-800">
+    <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition"
+           :class="stype === 'binding' ? 'bg-primary text-white shadow' : 'text-slate-600 dark:text-slate-400'">
+      <input type="radio" name="service_type" value="binding" x-model="stype" class="sr-only">
+      <i data-lucide="wifi" class="h-4 w-4"></i>Hotspot Binding
+    </label>
+    <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition"
+           :class="stype === 'pppoe' ? 'bg-primary text-white shadow' : 'text-slate-600 dark:text-slate-400'">
+      <input type="radio" name="service_type" value="pppoe" x-model="stype" class="sr-only">
+      <i data-lucide="network" class="h-4 w-4"></i>PPPoE
+    </label>
+  </div>
+
+  <div>
+    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Identitas Pelanggan</h3>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {{ field('name', 'Nama Pelanggan', values, errors, required=True, placeholder='Contoh: Budi Santoso') }}
+      {{ field('phone', 'Nomor WhatsApp', values, errors, placeholder='081234567890', hint='Format otomatis ke 628...') }}
+      <div class="sm:col-span-2">
+        <label class="label" for="f-address">Alamat Pemasangan</label>
+        <textarea id="f-address" name="address" rows="2" class="textarea" placeholder="RT/RW, dusun, patokan rumah">{{ values.get('address', '') }}</textarea>
+        {% if errors.get('address') %}<p class="field-error">{{ errors.get('address') }}</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="border-t border-slate-100 pt-4 dark:border-slate-800 space-y-4">
+    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400" x-text="stype === 'binding' ? 'Konfigurasi Hotspot Binding (MikroTik)' : 'Layanan PPPoE'"></h3>
+
+    {% if not is_edit and unlinked_bindings %}
+    <div x-show="stype === 'binding'" class="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2">
+      <label class="label text-primary" for="f-existing_binding_id">Ambil dari Hotspot Binding yang Sudah Ada di MikroTik (Opsional)</label>
+      <select id="f-existing_binding_id" name="existing_binding_id" class="select"
+              onchange="var o=this.selectedOptions[0]; var ex=document.getElementById('f-exclude_id'); if(o && o.value){ ex.value=o.value; document.getElementById('f-mac_address').value=o.dataset.mac||''; document.getElementById('f-ip_address').value=o.dataset.ip||''; if(o.dataset.router) document.getElementById('f-router_id').value=o.dataset.router; if(o.dataset.server) document.getElementById('f-hotspot_server').value=o.dataset.server; var nm=document.getElementById('f-name'); if(nm && !nm.value.trim() && o.dataset.name) nm.value=o.dataset.name; document.getElementById('cust-ip-check').innerHTML=''; } else { ex.value=''; }">
+        <option value="">-- Buat Binding Baru (Input Manual) --</option>
+        {% for ub in unlinked_bindings %}
+        <option value="{{ ub.id }}"
+                data-name="{{ ub.name }}"
+                data-mac="{{ ub.mac_address }}"
+                data-ip="{{ ub.ip_address or '' }}"
+                data-router="{{ ub.router_id or '' }}"
+                data-server="{{ ub.hotspot_profile or '' }}"
+                {{ 'selected' if values.get('existing_binding_id')|string == ub.id|string }}>
+          {{ ub.name }} — {{ ub.ip_address or 'IP auto' }} ({{ ub.mac_address }})
+        </option>
+        {% endfor %}
+      </select>
+      <p class="hint">Pilih perangkat yang sudah ada di MikroTik agar otomatis terisi &amp; tertaut, atau biarkan kosong untuk membuat binding baru.</p>
+      {% if errors.get('existing_binding_id') %}<p class="field-error">{{ errors.get('existing_binding_id') }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <!-- PPPoE-only credentials -->
+      <template x-if="stype === 'pppoe'">
+        <div>
+          {{ field('pppoe_username', 'Username PPPoE', values, errors, required=True, placeholder='budi001') }}
+        </div>
+      </template>
+      <template x-if="stype === 'pppoe'">
+        <div>
+          {{ field('pppoe_password', 'Password PPPoE', values, errors, type='text', required=(not is_edit),
+                   placeholder='Kosongkan jika tidak diubah' if is_edit else 'Min. 4 karakter',
+                   hint='Disimpan terenkripsi di database' if not is_edit else 'Isi hanya jika ingin mengganti password') }}
+        </div>
+      </template>
+
+      <div>
+        <label class="label" for="f-package_id">Paket Internet <span class="text-rose-500" x-show="stype === 'pppoe'">*</span></label>
+        <select id="f-package_id" name="package_id" class="select {{ 'is-invalid' if errors.get('package_id') }}" :required="stype === 'pppoe'"
+                onchange="var o=this.selectedOptions[0]; var mf=document.getElementById('f-monthly_fee'); if(o && o.dataset.price && (!mf.value || mf.dataset.auto==='1')){ mf.value=window.formatRibuan ? window.formatRibuan(o.dataset.price) : o.dataset.price; mf.dataset.auto='1'; } var dl=document.getElementById('f-download_mbps'); var ul=document.getElementById('f-upload_mbps'); if(o && dl && o.dataset.dl && !dl.value) dl.value=o.dataset.dl; if(o && ul && o.dataset.ul && !ul.value) ul.value=o.dataset.ul;">
+          <option value="">-- Pilih Paket --</option>
+          {% for p in packages %}
+          {% set p_price = (p.monthly_price if p.monthly_price and p.monthly_price > 0 else p.voucher_price)|int %}
+          <option value="{{ p.id }}" data-price="{{ p_price }}"
+                  data-dl="{{ '%g' % (p.download_kbps / 1000) if p.download_kbps else '' }}"
+                  data-ul="{{ '%g' % (p.upload_kbps / 1000) if p.upload_kbps else '' }}"
+                  {{ 'selected' if values.get('package_id')|string == p.id|string }}>
+            {{ p.name }} [{{ p.service_type|upper }}] ({{ p_price|rupiah }})
+          </option>
+          {% endfor %}
+        </select>
+        {% if errors.get('package_id') %}<p class="field-error">{{ errors.get('package_id') }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="label" for="f-router_id">Router MikroTik</label>
+        <select id="f-router_id" name="router_id" class="select {{ 'is-invalid' if errors.get('router_id') }}"
+                hx-get="/bindings/check-ip" hx-trigger="change" hx-target="#cust-ip-check"
+                hx-include="#f-ip_address, #f-mac_address, #f-exclude_id">
+          <option value="">-- Pilih Router --</option>
+          {% for r in routers %}
+          <option value="{{ r.id }}" {{ 'selected' if values.get('router_id')|string == r.id|string }}>{{ r.name }} ({{ r.host }})</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('router_id') %}<p class="field-error">{{ errors.get('router_id') }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="label" for="f-mac_address">MAC Address <span class="text-rose-500" x-show="stype === 'binding'">*</span></label>
+        <input id="f-mac_address" name="mac_address" type="text"
+               value="{{ values.get('mac_address', '') if values.get('mac_address') is not none else '' }}"
+               placeholder="AA:BB:CC:DD:EE:FF" class="input {{ 'is-invalid' if errors.get('mac_address') }}"
+               :required="stype === 'binding'">
+        {% if errors.get('mac_address') %}<p class="field-error">{{ errors.get('mac_address') }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="label" for="f-ip_address">IP Address</label>
+        <input id="f-ip_address" name="ip_address" type="text"
+               value="{{ values.get('ip_address', '') if values.get('ip_address') is not none else '' }}"
+               placeholder="192.168.88.50" class="input {{ 'is-invalid' if errors.get('ip_address') }}"
+               hx-get="/bindings/check-ip" hx-trigger="input changed delay:400ms, change" hx-target="#cust-ip-check"
+               hx-include="#f-router_id, #f-mac_address, #f-exclude_id">
+        {% if errors.get('ip_address') %}<p class="field-error">{{ errors.get('ip_address') }}</p>{% endif %}
+        <div id="cust-ip-check"></div>
+      </div>
+    </div>
+
+    <!-- Binding-only MikroTik options -->
+    <div x-show="stype === 'binding'" x-cloak class="space-y-4">
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label class="label" for="f-binding_type">Tipe Binding</label>
+          <select id="f-binding_type" name="binding_type" x-model="btype" class="select">
+            <option value="bypassed">Bypassed (Langsung Konek)</option>
+            <option value="regular">Regular (Tetap Login)</option>
+            <option value="blocked">Blocked (Blokir)</option>
+          </select>
+        </div>
+        {{ field('hotspot_server', 'Server Hotspot', values, errors, placeholder='hotspot1 (auto)') }}
+        {{ field('arp_interface', 'Interface ARP (Opsional)', values, errors, placeholder='Auto / bridge-hotspot') }}
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        {{ field('download_mbps', 'Simple Queue Download (Mbps)', values, errors, type='number', placeholder='Contoh: 10', attrs='min="0" step="0.5"', hint='Otomatis dari paket jika dipilih, bisa diubah') }}
+        {{ field('upload_mbps', 'Simple Queue Upload (Mbps)', values, errors, type='number', placeholder='Contoh: 5', attrs='min="0" step="0.5"') }}
+      </div>
+
+      <div x-show="btype === 'bypassed'" class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-700 dark:text-amber-300 space-y-2">
+        <p><strong>Konfirmasi Keamanan Bypass:</strong> Mode <code>bypassed</code> mengizinkan MAC pelanggan mengakses internet tanpa login Hotspot (otomatis diubah menjadi <code>blocked</code> saat suspend).</p>
+        <label class="inline-flex items-center gap-2 font-semibold cursor-pointer">
+          <input type="checkbox" name="confirm_bypass" value="true" class="rounded" {{ 'checked' if values.get('confirm_bypass', True) }}>
+          <span>Saya menyetujui penggunaan mode bypassed untuk pelanggan ini</span>
+        </label>
+      </div>
+
+      <input type="hidden" name="sync_dhcp_lease" value="true">
+      <input type="hidden" name="sync_arp_static" value="true">
+      <input type="hidden" name="sync_simple_queue" value="true">
+    </div>
+  </div>
+
+  <div class="border-t border-slate-100 pt-4 dark:border-slate-800">
+    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Penagihan Bulanan &amp; Status</h3>
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ field('installation_date', 'Tanggal Pasang', values, errors, type='date') }}
+      {{ field('due_day', 'Tgl Jatuh Tempo (1-28)', values, errors, type='number', attrs='min="1" max="28"') }}
+      {{ select('status', 'Status', values, errors, statuses.items()|list) }}
+      {{ field('installation_fee', 'Biaya Pasang (Rp)', values, errors, type='text', placeholder='0', attrs='inputmode="numeric" data-money="1"') }}
+      {{ field('monthly_fee', 'Biaya Bulanan (Rp)', values, errors, type='text', placeholder='150.000',
+               attrs='inputmode="numeric" data-money="1" oninput="this.dataset.auto=0"' ~ (' data-auto="1"' if not is_edit else ''),
+               hint='Tagihan otomatis per bulan') }}
+      {{ field('notes', 'Catatan', values, errors, placeholder='Catatan internal') }}
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary">
+      <i data-lucide="save" class="h-4 w-4"></i>{{ 'Simpan Perubahan' if is_edit else 'Simpan Pelanggan' }}
+    </button>
+  </div>
+</form>

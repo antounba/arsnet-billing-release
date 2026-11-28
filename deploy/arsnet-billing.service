@@ -1,0 +1,18 @@
+[Unit]
+Description=ARS NET Smart Billing (FastAPI + Uvicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=arsnet
+Group=arsnet
+WorkingDirectory=/opt/arsnet_billing
+EnvironmentFile=/opt/arsnet_billing/.env
+ExecStart=/opt/arsnet_billing/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,160 @@
+{% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import customer_status, conn_status, empty_state %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+{% set p = c.pppoe %}
+{% set b = c.primary_binding %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div class="flex items-center gap-3">
+      <a href="/customers" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="h-4 w-4"></i>Kembali</a>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ c.name }}</h1>
+          <span class="badge {{ 'badge-purple' if c.service_type == 'binding' else 'badge-blue' }}">{{ 'BINDING' if c.service_type == 'binding' else 'PPPoE' }}</span>
+          {{ customer_status(c.status) }}
+        </div>
+        <p class="text-sm text-slate-500 font-mono">{{ c.customer_code }}</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if current_user.has_permission('customers.manage') %}
+        {% if (p and p.router_id) or (b and b.router_id) %}
+        <button class="btn btn-ghost" hx-post="/customers/{{ c.id }}/sync" hx-swap="none">
+          <i data-lucide="refresh-cw" class="h-4 w-4"></i>Sync Router
+        </button>
+        {% endif %}
+        {% if c.status == 'active' %}
+        <button class="btn btn-ghost text-amber-500" hx-post="/customers/{{ c.id }}/suspend" hx-swap="none"
+                hx-confirm="Suspend pelanggan {{ c.name }}? {% if c.service_type == 'binding' %}Hotspot IP Binding di MikroTik akan diubah menjadi BLOCKED.{% else %}PPP Secret di MikroTik akan di-disable.{% endif %}">
+          <i data-lucide="pause-circle" class="h-4 w-4"></i>Suspend
+        </button>
+        {% elif c.status == 'suspended' %}
+        <button class="btn btn-ghost text-emerald-500" hx-post="/customers/{{ c.id }}/reactivate" hx-swap="none">
+          <i data-lucide="play-circle" class="h-4 w-4"></i>Aktifkan
+        </button>
+        {% endif %}
+      <button class="btn btn-primary" hx-get="/customers/{{ c.id }}/edit" hx-target="#modal-content">
+        <i data-lucide="pencil" class="h-4 w-4"></i>Edit
+      </button>
+      {% endif %}
+      {% if current_user.has_permission('customers.delete') %}
+      <button class="btn btn-danger" hx-post="/customers/{{ c.id }}/delete" hx-swap="none"
+              hx-confirm="Hapus pelanggan {{ c.name }} ({{ c.customer_code }})? Semua perangkat Hotspot Binding terkait di database &amp; MikroTik juga akan ikut dihapus!">
+        <i data-lucide="trash-2" class="h-4 w-4"></i>Hapus
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="card space-y-4">
+      <h2 class="font-semibold text-slate-900 dark:text-white">Data Pelanggan</h2>
+      <dl class="space-y-2.5 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">WhatsApp</dt><dd class="font-medium">{{ c.phone or '-' }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Tgl Pasang</dt><dd class="font-medium">{{ c.installation_date|date }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Jatuh Tempo</dt><dd class="font-medium">Tanggal {{ c.due_day }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Biaya Pasang</dt><dd class="font-medium">{{ c.installation_fee|rupiah }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Biaya Bulanan</dt><dd class="font-semibold text-primary">{{ c.monthly_fee|rupiah }}</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Total Tunggakan</dt>
+          <dd class="font-bold {{ 'text-rose-500' if outstanding > 0 else 'text-emerald-500' }}">{{ outstanding|rupiah }}</dd></div>
+        {% if c.suspend_reason %}<div class="flex justify-between gap-3"><dt class="text-slate-500">Alasan Suspend</dt><dd class="text-amber-500">{{ c.suspend_reason }}</dd></div>{% endif %}
+      </dl>
+      {% if c.address %}<div class="border-t border-slate-100 pt-3 text-sm dark:border-slate-800"><div class="text-xs text-slate-500 mb-1">Alamat</div>{{ c.address }}</div>{% endif %}
+      {% if c.notes %}<div class="border-t border-slate-100 pt-3 text-sm dark:border-slate-800"><div class="text-xs text-slate-500 mb-1">Catatan</div>{{ c.notes }}</div>{% endif %}
+    </div>
+
+    <div class="card space-y-4 lg:col-span-2">
+      {% if c.service_type == 'binding' and b %}
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-slate-900 dark:text-white">Perangkat &amp; Hotspot Binding</h2>
+        <span class="badge {{ 'badge-green' if b.is_enabled else 'badge-red' }}">{{ 'Aktif di Router' if b.is_enabled else 'Dinonaktifkan' }}</span>
+      </div>
+      <dl class="grid gap-4 sm:grid-cols-2 text-sm">
+        <div><dt class="text-xs text-slate-500">MAC Address</dt><dd class="mt-0.5 font-mono font-semibold">{{ b.mac_address }}</dd></div>
+        <div><dt class="text-xs text-slate-500">IP Address (Address / To Address)</dt><dd class="mt-0.5 font-mono font-semibold">{{ b.ip_address or 'Otomatis' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Tipe Binding</dt><dd class="mt-0.5"><span class="badge badge-amber">{{ b.binding_type|upper }}</span></dd></div>
+        <div><dt class="text-xs text-slate-500">Server Hotspot</dt><dd class="mt-0.5 font-mono">{{ b.hotspot_profile or 'Auto' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">DHCP Static Lease</dt><dd class="mt-0.5">{{ 'Aktif' if b.sync_dhcp_lease else 'Tidak' }} {% if b.dhcp_remote_id %}<span class="badge badge-green">Synced</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-slate-500">ARP Static</dt><dd class="mt-0.5">{{ 'Aktif' if b.sync_arp_static else 'Tidak' }}{% if b.arp_interface %} ({{ b.arp_interface }}){% endif %} {% if b.arp_remote_id %}<span class="badge badge-green">Synced</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-slate-500">Simple Queue (Up / Down)</dt><dd class="mt-0.5 font-mono">{{ b.rate_limit or 'Tidak dibatasi' }} {% if b.queue_remote_id %}<span class="badge badge-blue">Synced</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-slate-500">Sinkronisasi Router</dt><dd class="mt-0.5">{{ b.sync_status }}</dd></div>
+      </dl>
+      {% else %}
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-slate-900 dark:text-white">Koneksi &amp; Akun PPPoE</h2>
+        {{ conn_status(p) }}
+      </div>
+      {% if p %}
+      <dl class="grid gap-4 sm:grid-cols-2 text-sm">
+        <div><dt class="text-xs text-slate-500">Username PPPoE</dt><dd class="mt-0.5 font-mono font-semibold">{{ p.username }}</dd></div>
+        <div>
+          <dt class="text-xs text-slate-500">Password PPPoE</dt>
+          <dd id="pppoe-secret" class="mt-0.5 flex items-center gap-2">
+            <span class="font-mono text-slate-400">••••••••</span>
+            {% if current_user.has_permission('customers.manage') %}
+            <button class="btn btn-ghost btn-sm" hx-get="/customers/{{ c.id }}/secret" hx-target="#pppoe-secret">Tampilkan</button>
+            {% endif %}
+          </dd>
+        </div>
+        <div><dt class="text-xs text-slate-500">Paket</dt><dd class="mt-0.5 font-medium">{{ p.package.name if p.package else '-' }} {% if p.package %}<span class="text-xs text-slate-500">({{ p.package.speed_label }})</span>{% endif %}</dd></div>
+        <div><dt class="text-xs text-slate-500">Router</dt><dd class="mt-0.5 font-medium">{{ p.router.name if p.router else 'Belum dipilih' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">IP Address Aktif / Statis</dt><dd class="mt-0.5 font-mono">{{ p.active_ip or p.ip_address or 'Dinamis' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Uptime</dt><dd class="mt-0.5 font-mono">{{ p.uptime or '-' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">MAC / Caller-ID</dt><dd class="mt-0.5 font-mono">{{ p.caller_id or p.mac_address or '-' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Sinkronisasi Router</dt><dd class="mt-0.5">{{ p.sync_status }}</dd></div>
+      </dl>
+      {% else %}
+      <p class="text-sm text-slate-500">Akun layanan belum dikonfigurasi.</p>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold text-slate-900 dark:text-white">Riwayat Tagihan (Invoice)</div>
+      {% if invoices %}
+      <table class="table">
+        <thead><tr><th>No. Invoice</th><th>Periode</th><th>Jatuh Tempo</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td class="font-mono text-xs">{{ inv.invoice_number }}</td>
+            <td>{{ inv.period or '-' }}</td>
+            <td>{{ inv.due_date|date }}</td>
+            <td>{{ inv.total|rupiah }}</td>
+            <td><span class="badge badge-gray">{{ inv.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="px-5 pb-6 text-sm text-slate-500">Belum ada invoice untuk pelanggan ini.</div>
+      {% endif %}
+    </div>
+
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold text-slate-900 dark:text-white">Riwayat Pembayaran</div>
+      {% if payments %}
+      <table class="table">
+        <thead><tr><th>No. Transaksi</th><th>Tanggal</th><th>Metode</th><th>Nominal</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for pay, inv in payments %}
+          <tr>
+            <td class="font-mono text-xs">{{ pay.payment_number }}</td>
+            <td>{{ pay.paid_at|datetime }}</td>
+            <td>{{ pay.method|upper }}</td>
+            <td class="font-semibold">{{ pay.amount|rupiah }}</td>
+            <td><span class="badge badge-green">{{ pay.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="px-5 pb-6 text-sm text-slate-500">Belum ada riwayat pembayaran.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

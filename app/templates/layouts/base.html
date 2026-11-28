@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Dashboard{% endblock %} · {{ brand.app_title }}</title>
+  <link rel="icon" href="/static/images/logo.svg" type="image/svg+xml">
+  <script>
+    // Apply saved theme before paint (default: dark)
+    (function () {
+      var t = localStorage.getItem('arsnet-theme');
+      if (t !== 'light') document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <script src="/static/vendor/tailwind.js"></script>
+  <script src="/static/js/tailwind.config.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/vendor/htmx.min.js"></script>
+  <script defer src="/static/vendor/alpine.min.js"></script>
+  <script src="/static/vendor/lucide.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="h-full bg-slate-50 text-slate-800 dark:bg-darkbg dark:text-slate-200 antialiased"
+      hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'
+      x-data="layout()" x-init="init()">
+
+  <!-- Global loading bar -->
+  <div id="global-loader" class="htmx-indicator fixed top-0 inset-x-0 h-0.5 z-[100] overflow-hidden">
+    <div class="h-full w-1/3 bg-gradient-to-r from-primary to-secondary animate-loader"></div>
+  </div>
+
+  <div class="flex h-full">
+    <!-- Mobile overlay -->
+    <div x-show="mobileOpen" x-transition.opacity @click="mobileOpen=false"
+         class="fixed inset-0 z-30 bg-slate-900/60 backdrop-blur-sm lg:hidden" x-cloak></div>
+
+    <!-- Sidebar -->
+    <aside class="fixed lg:static inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 transition-all duration-200"
+           :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0 w-64']">
+      <div class="flex h-16 items-center gap-3 px-5 border-b border-slate-200 dark:border-slate-800">
+        <img src="/static/images/logo.svg" class="h-9 w-9 shrink-0" alt="logo">
+        <div class="overflow-hidden" x-show="!collapsed || mobileOpen">
+          <div class="font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">{{ brand.name }}</div>
+          <div class="text-[11px] text-slate-500 truncate">{{ brand.tagline }}</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
+        {% macro nav(href, icon, label, key, perm) -%}
+          {% if not perm or (current_user and current_user.has_permission(perm)) %}
+          <a href="{{ href }}" title="{{ label }}"
+             class="nav-link {{ 'nav-active' if active_menu == key else '' }}">
+            <i data-lucide="{{ icon }}" class="h-5 w-5 shrink-0"></i>
+            <span x-show="!collapsed || mobileOpen" class="truncate">{{ label }}</span>
+          </a>
+          {% endif %}
+        {%- endmacro %}
+        <div class="nav-section" x-show="!collapsed || mobileOpen">Utama</div>
+        {{ nav('/', 'layout-dashboard', 'Dashboard', 'dashboard', 'dashboard.view') }}
+        <div class="nav-section" x-show="!collapsed || mobileOpen">Layanan &amp; Jaringan</div>
+        {{ nav('/customers', 'users', 'Pelanggan', 'customers', 'customers.view') }}
+        {{ nav('/packages', 'package', 'Paket Internet', 'packages', 'packages.view') }}
+        {{ nav('/routers', 'router', 'Router MikroTik', 'routers', 'routers.view') }}
+        {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view') }}
+        {{ nav('/bindings', 'wifi', 'Hotspot Binding', 'bindings', 'bindings.manage') }}
+        <div class="nav-section" x-show="!collapsed || mobileOpen">Keuangan &amp; Otomasi</div>
+        {{ nav('/invoices', 'receipt', 'Invoice & Billing', 'invoices', 'invoices.view') }}
+        {{ nav('/notifications', 'message-square', 'WhatsApp Fonnte', 'notifications', 'notifications.manage') }}
+        {{ nav('/ai-telegram', 'bot', 'Telegram & AI Agent', 'ai_telegram', 'settings.manage') }}
+        <div class="nav-section" x-show="!collapsed || mobileOpen">Sistem</div>
+        {{ nav('/settings', 'settings', 'Pengaturan', 'settings', 'settings.manage') }}
+        {{ nav('/backups', 'database-backup', 'Backup & Restore', 'backups', 'backups.manage') }}
+        {{ nav('/audit', 'shield-check', 'Audit Log', 'audit', 'audit.view') }}
+        {{ nav('/profile', 'user-cog', 'Profil & Keamanan', 'profile', None) }}
+      </nav>
+
+      <div class="border-t border-slate-200 dark:border-slate-800 p-3">
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="nav-link w-full text-rose-500 hover:!bg-rose-500/10" title="Keluar">
+            <i data-lucide="log-out" class="h-5 w-5 shrink-0"></i>
+            <span x-show="!collapsed || mobileOpen">Keluar</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur dark:border-slate-800 dark:bg-darkbg/80 lg:px-6">
+        <button class="icon-btn lg:hidden" @click="mobileOpen=true" aria-label="Menu"><i data-lucide="menu" class="h-5 w-5"></i></button>
+        <button class="icon-btn hidden lg:inline-flex" @click="toggleCollapse()" aria-label="Collapse sidebar">
+          <i data-lucide="panel-left" class="h-5 w-5"></i>
+        </button>
+
+        {% if current_user and current_user.has_permission('customers.view') %}
+        <div class="relative flex-1 max-w-md" x-data="{open:false}" @click.outside="open=false">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input type="search" name="q" placeholder="Cari pelanggan, username, no. WA…" autocomplete="off"
+                 class="input pl-9 !py-2" hx-get="/search" hx-trigger="input changed delay:300ms, search"
+                 hx-target="#search-results" hx-indicator="#global-loader" @focus="open=true" @input="open=true"
+                 @keydown.escape="open=false">
+          <div id="search-results" x-show="open" x-cloak
+               class="absolute left-0 right-0 mt-2 rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900 empty:hidden"></div>
+        </div>
+        {% else %}<div class="flex-1"></div>{% endif %}
+
+        <div class="ml-auto flex items-center gap-2">
+          <button class="icon-btn" @click="toggleTheme()" :title="dark ? 'Mode terang' : 'Mode gelap'">
+            <i data-lucide="sun" class="h-5 w-5" x-show="dark"></i>
+            <i data-lucide="moon" class="h-5 w-5" x-show="!dark" x-cloak></i>
+          </button>
+          <a href="/profile" class="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-sm font-semibold text-white">
+              {{ (current_user.full_name or current_user.username)[:1]|upper if current_user else '?' }}
+            </div>
+            <div class="hidden sm:block leading-tight">
+              <div class="text-sm font-medium">{{ current_user.full_name or current_user.username if current_user else '' }}</div>
+              <div class="text-[11px] text-slate-500">{{ current_user.role.label if current_user else '' }}</div>
+            </div>
+          </a>
+        </div>
+      </header>
+
+      <main class="flex-1 overflow-y-auto p-4 lg:p-6">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal (responsive & scrollable on mobile) -->
+  <div id="modal" x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center sm:items-start justify-center p-2 sm:p-6 overflow-hidden"
+       @keydown.escape.window="closeModal()">
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="closeModal()" x-show="modalOpen" x-transition.opacity></div>
+    <div class="relative w-full max-w-2xl max-h-[92vh] flex flex-col" x-show="modalOpen" x-transition>
+      <div id="modal-content" class="card !p-0 shadow-2xl overflow-y-auto overscroll-contain max-h-[92vh]"></div>
+    </div>
+  </div>
+
+  <!-- Confirm dialog -->
+  <div x-show="confirm.open" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="confirmAnswer(false)"></div>
+    <div class="relative card w-full max-w-md" x-transition>
+      <div class="flex gap-4">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h3 class="font-semibold text-slate-900 dark:text-white">Konfirmasi</h3>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400" x-text="confirm.message"></p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button class="btn btn-ghost" @click="confirmAnswer(false)">Batal</button>
+        <button class="btn btn-danger" @click="confirmAnswer(true)">Ya, lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="fixed bottom-4 right-4 z-[70] flex w-full max-w-sm flex-col gap-2 pointer-events-none">
+    <template x-for="t in toasts" :key="t.id">
+      <div x-transition class="pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg backdrop-blur"
+           :class="{
+             'border-emerald-500/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-200': t.type==='success',
+             'border-rose-500/30 bg-rose-50 text-rose-800 dark:bg-rose-950/80 dark:text-rose-200': t.type==='error',
+             'border-amber-500/30 bg-amber-50 text-amber-800 dark:bg-amber-950/80 dark:text-amber-200': t.type==='warning',
+             'border-blue-500/30 bg-blue-50 text-blue-800 dark:bg-blue-950/80 dark:text-blue-200': t.type==='info'}">
+        <span class="mt-0.5 text-sm font-medium flex-1" x-text="t.message"></span>
+        <button @click="removeToast(t.id)" class="opacity-60 hover:opacity-100">✕</button>
+      </div>
+    </template>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="/static/js/app.js?v=5"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

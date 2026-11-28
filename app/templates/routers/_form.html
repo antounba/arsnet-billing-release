@@ -1,0 +1,46 @@
+{% from "partials/_macros.html" import field, modal_header %}
+{% set is_edit = router_obj is not none %}
+
+{{ modal_header('Edit Router ' ~ router_obj.name if is_edit else 'Tambah Router MikroTik',
+                'Gunakan akun API khusus dengan hak akses minimum dan jaringan privat/VPN') }}
+
+<form hx-post="{{ '/routers/' ~ router_obj.id ~ '/edit' if is_edit else '/routers' }}"
+      hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field('name', 'Nama Router', values, errors, required=True, placeholder='Router Utama RT01') }}
+    {{ field('host', 'IP Address / Host', values, errors, required=True, placeholder='10.10.0.1 atau sim://utama',
+             hint='Gunakan prefix sim:// untuk mode simulasi tanpa MikroTik nyata') }}
+    {{ field('api_port', 'Port API', values, errors, type='number', attrs='min="1" max="65535"', hint='8728 (biasa) / 8729 (SSL)') }}
+    {{ field('location', 'Lokasi', values, errors, placeholder='Server Room / Tower A') }}
+    {{ field('username', 'Username API', values, errors, required=True, placeholder='arsnet-api') }}
+    {{ field('password', 'Password API', values, errors, type='password', required=(not is_edit),
+             placeholder='Kosongkan jika tidak diubah' if is_edit else 'Password akun API',
+             hint='Terenkripsi dengan APP_ENCRYPTION_KEY') }}
+  </div>
+
+  <div class="flex flex-wrap gap-6 pt-2 text-sm">
+    <label class="inline-flex items-center gap-2 cursor-pointer">
+      <input type="checkbox" name="use_ssl" value="true" class="rounded" {{ 'checked' if values.get('use_ssl') }}>
+      <span>Gunakan API-SSL (TLS)</span>
+    </label>
+    <label class="inline-flex items-center gap-2 cursor-pointer">
+      <input type="checkbox" name="is_active" value="true" class="rounded" {{ 'checked' if values.get('is_active', True) }}>
+      <span>Router Aktif</span>
+    </label>
+    <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-primary">
+      <input type="checkbox" name="is_default" value="true" class="rounded" {{ 'checked' if values.get('is_default') }}>
+      <span>Jadikan Router Default (terpilih otomatis di form)</span>
+    </label>
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan</button>
+  </div>
+</form>

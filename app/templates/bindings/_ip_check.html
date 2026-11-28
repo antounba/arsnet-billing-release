@@ -1,0 +1,16 @@
+{% if state == 'empty' %}
+{% elif state == 'invalid' %}
+<p class="mt-1.5 text-xs text-amber-500">Format IP belum lengkap/valid (contoh: 192.168.88.50)</p>
+{% elif state == 'used' %}
+<div class="mt-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+  <div class="font-semibold">IP {{ ip }} sudah dipakai!</div>
+  <ul class="mt-1 list-disc pl-4 space-y-0.5">
+    {% for item in conflicts %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+  ✓ IP {{ ip }} tersedia{% if router_checked %} (sudah dicek di Database &amp; MikroTik){% else %} di Database (pilih Router untuk cek live MikroTik){% endif %}.
+  {% if router_error %}<span class="block text-amber-500 mt-0.5">Catatan router: {{ router_error }}</span>{% endif %}
+</p>
+{% endif %}

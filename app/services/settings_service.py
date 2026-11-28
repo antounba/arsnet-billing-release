@@ -1,0 +1,95 @@
+"""Application settings stored in SQLite (with optional Fernet encryption for secrets)."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Setting
+from app.security import decrypt_secret, encrypt_secret
+from app.utils.timeutil import now
+
+DEFAULT_SETTINGS: dict[str, str] = {
+    "company_name": "",
+    "company_tagline": "Smart Billing",
+    "billing_grace_days": "3",
+    "auto_billing_day": "1",
+    "auto_suspend_enabled": "true",
+    "auto_reactivate_enabled": "true",
+    "reminder_days": "-7,-3,-1,1,3",
+    "reminder_hour": "9",
+    "company_address": "RT/RW Net Lokal",
+    "company_phone": "",
+    "receipt_footer": "Terima kasih telah menggunakan layanan kami.",
+    "printer_ip": "",
+    "printer_port": "9100",
+    "tpl_invoice": "Halo {nama}, tagihan internet {company} periode {periode} sebesar {total} (No: {invoice}) jatuh tempo {jatuh_tempo}. Terima kasih.",
+    "tpl_reminder": "Pengingat {company}: Tagihan {invoice} atas nama {nama} sebesar {sisa} jatuh tempo {jatuh_tempo}. Mohon segera lakukan pembayaran.",
+    "tpl_paid": "Pembayaran DITERIMA! Terima kasih {nama}, tagihan {invoice} sebesar {nominal} telah LUNAS pada {tanggal}.",
+    "tpl_voucher": "Voucher Hotspot {company}\nPaket: {paket}\nUsername: {username}\nPassword: {password}\nMasa berlaku: {berlaku}",
+    "tpl_outage": "[INFO GANGGUAN {company}] {pesan}",
+    "tpl_maintenance": "[INFO MAINTENANCE {company}] {pesan}",
+}
+
+
+def get_setting(db: Session, key: str, default: str | None = None) -> str:
+    row = db.scalar(select(Setting).where(Setting.key == key))
+    if row is None or row.value is None:
+        return default if default is not None else DEFAULT_SETTINGS.get(key, "")
+    if row.is_secret:
+        try:
+            return decrypt_secret(row.value) or ""
+        except ValueError:
+            return ""
+    return row.value
+
+
+def get_bool_setting(db: Session, key: str, default: bool = False) -> bool:
+    val = get_setting(db, key, "true" if default else "false")
+    return val.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def get_int_setting(db: Session, key: str, default: int = 0) -> int:
+    try:
+        return int(get_setting(db, key, str(default)))
+    except ValueError:
+        return default
+
+
+def set_setting(db: Session, key: str, value: str | None, *, is_secret: bool = False, commit: bool = False) -> Setting:
+    row = db.scalar(select(Setting).where(Setting.key == key))
+    stored = encrypt_secret(value) if (is_secret and value) else value
+    if row is None:
+        row = Setting(key=key, value=stored, is_secret=is_secret, updated_at=now())
+        db.add(row)
+    else:
+        row.value = stored
+        row.is_secret = is_secret
+        row.updated_at = now()
+    if commit:
+        db.commit()
+    return row
+
+
+def all_settings(db: Session) -> dict[str, str]:
+    out = dict(DEFAULT_SETTINGS)
+    for row in db.scalars(select(Setting)):
+        if not row.is_secret and row.value is not None:
+            out[row.key] = row.value
+    return out
+
+
+def reminder_offsets(db: Session) -> list[int]:
+    raw = get_setting(db, "reminder_days", "-7,-3,-1,1,3")
+    res: list[int] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            res.append(int(part))
+        except ValueError:
+            pass
+    return res or [-7, -3, -1, 1, 3]

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Kuitansi {{ pay.payment_number }}</title>
+  <style>
+    @page { size: {{ width_mm }}mm auto; margin: 2mm; }
+    body { font-family: 'Courier New', monospace; width: {{ width_mm }}mm; margin: 0 auto; padding: 4px; font-size: {{ 11 if width_mm == 58 else 12 }}px; color: #000; }
+    .center { text-align: center; }
+    .line { border-top: 1px dashed #000; margin: 6px 0; }
+    .row { display: flex; justify-content: space-between; margin: 2px 0; }
+    .bold { font-weight: bold; }
+    img.qr { width: 110px; height: 110px; display: block; margin: 6px auto; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print center" style="margin-bottom:10px">
+    <button onclick="window.print()" style="padding:6px 14px;font-weight:bold;cursor:pointer">Cetak Thermal ({{ width_mm }}mm)</button>
+  </div>
+  <div class="center bold" style="font-size:14px">{{ settings.company_name }}</div>
+  {% if company_address %}<div class="center" style="font-size:10px">{{ company_address }}</div>{% endif %}
+  <div class="center">KUITANSI PEMBAYARAN</div>
+  <div class="line"></div>
+  <div class="row"><span>No Trx</span><span class="bold">{{ pay.payment_number }}</span></div>
+  <div class="row"><span>Invoice</span><span>{{ inv.invoice_number }}</span></div>
+  <div class="row"><span>Pelanggan</span><span>{{ cust.name if cust else (inv.buyer_name or '-') }}</span></div>
+  {% if cust and cust.pppoe %}<div class="row"><span>Username</span><span>{{ cust.pppoe.username }}</span></div>{% endif %}
+  <div class="row"><span>Metode</span><span>{{ pay.method|upper }}</span></div>
+  <div class="row"><span>Tanggal</span><span>{{ pay.paid_at|datetime }}</span></div>
+  <div class="row"><span>Admin</span><span>{{ admin_name }}</span></div>
+  <div class="line"></div>
+  <div class="row bold" style="font-size:13px"><span>NOMINAL</span><span>{{ pay.amount|rupiah }}</span></div>
+  <div class="row"><span>STATUS</span><span class="bold">{{ inv.status|upper }}</span></div>
+  <div class="line"></div>
+  <img src="{{ qr_uri }}" alt="QR Verifikasi" class="qr">
+  <div class="center" style="font-size:10px">{{ footer }}</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% extends "layouts/base.html" %}
+{% block title %}Router MikroTik{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Multi-Router MikroTik</h1>
+      <p class="text-sm text-slate-500">Kelola koneksi API RouterOS, monitoring resource, PPP Active, dan Hotspot Active</p>
+    </div>
+    {% if current_user.has_permission('routers.manage') %}
+    <button class="btn btn-primary" hx-get="/routers/new" hx-target="#modal-content" hx-indicator="#global-loader">
+      <i data-lucide="plus" class="h-4 w-4"></i>Tambah Router
+    </button>
+    {% endif %}
+  </div>
+
+  <div id="router-list" hx-get="/routers" hx-trigger="routersChanged from:body" hx-swap="innerHTML">
+    {% include "routers/_list.html" %}
+  </div>
+</div>
+{% endblock %}

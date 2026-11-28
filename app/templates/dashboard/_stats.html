@@ -1,0 +1,47 @@
+{% macro stat(label, value, icon, color, sub='', href=None) -%}
+{% if href %}
+<a href="{{ href }}" class="card flex items-start gap-4 transition hover:-translate-y-0.5 hover:shadow-md hover:border-primary/40 cursor-pointer">
+{% else %}
+<div class="card flex items-start gap-4 transition hover:-translate-y-0.5 hover:shadow-md">
+{% endif %}
+  <div class="stat-icon {{ color }}"><i data-lucide="{{ icon }}" class="h-5 w-5"></i></div>
+  <div class="min-w-0 flex-1">
+    <div class="text-xs font-medium text-slate-500">{{ label }}</div>
+    <div class="mt-1 truncate text-xl font-bold text-slate-900 dark:text-white">{{ value }}</div>
+    {% if sub %}<div class="mt-0.5 text-xs text-slate-500">{{ sub }}</div>{% endif %}
+  </div>
+{% if href %}
+</a>
+{% else %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {{ stat('Pendapatan Hari Ini', stats.revenue_today|rupiah, 'wallet', 'bg-emerald-500/10 text-emerald-500', 'Pembayaran lunas hari ini', '/invoices?status=paid') }}
+  {{ stat('Pendapatan Bulan Ini', stats.revenue_month|rupiah, 'trending-up', 'bg-primary/10 text-primary', 'Pembayaran lunas bulan ini', '/invoices?status=paid') }}
+  {{ stat('Total Piutang', stats.receivables|rupiah, 'receipt', 'bg-amber-500/10 text-amber-500', 'Tagihan belum lunas', '/invoices?status=unpaid') }}
+  {{ stat('Pelanggan Menunggak', stats.customers_overdue|number, 'alert-circle', 'bg-rose-500/10 text-rose-500', 'Invoice lewat jatuh tempo', '/invoices?status=overdue') }}
+</div>
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {{ stat('Total Pelanggan', stats.customers_total|number, 'users', 'bg-secondary/10 text-secondary',
+          stats.customers_active ~ ' aktif · ' ~ stats.customers_suspended ~ ' suspend', '/customers') }}
+  {{ stat('Pelanggan PPPoE', stats.customers_pppoe|number, 'network', 'bg-blue-500/10 text-blue-500',
+          stats.pppoe_online ~ ' online · ' ~ stats.pppoe_offline ~ ' offline', '/customers?service_type=pppoe') }}
+  {{ stat('Pelanggan Binding', stats.customers_binding|number, 'wifi', 'bg-purple-500/10 text-purple-500',
+          stats.binding_online ~ ' online · ' ~ stats.binding_offline ~ ' offline', '/customers?service_type=binding') }}
+  {{ stat('Router MikroTik', stats.routers_online ~ ' / ' ~ stats.routers_total, 'router', 'bg-sky-500/10 text-sky-500',
+          'online / total' ~ ((' · ' ~ stats.routers_offline ~ ' offline') if stats.routers_offline else ''), '/routers') }}
+</div>
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {{ stat('Pelanggan Online', stats.customers_online|number, 'activity', 'bg-emerald-500/10 text-emerald-500',
+          stats.pppoe_online ~ ' PPPoE · ' ~ stats.binding_online ~ ' Binding', '/customers?conn=online') }}
+  {{ stat('Pelanggan Offline', stats.customers_offline|number, 'wifi-off', 'bg-rose-500/10 text-rose-500',
+          stats.pppoe_offline ~ ' PPPoE · ' ~ stats.binding_offline ~ ' Binding', '/customers?conn=offline') }}
+  {{ stat('Hotspot Binding', stats.bindings_total|number, 'link', 'bg-teal-500/10 text-teal-500',
+          'Perangkat terdaftar di router', '/bindings') }}
+  {{ stat('Hotspot Voucher', stats.vouchers_total|number, 'ticket', 'bg-indigo-500/10 text-indigo-500',
+          stats.vouchers_available ~ ' tersedia · ' ~ stats.vouchers_sold ~ ' terjual · ' ~ stats.vouchers_active ~ ' aktif', '/vouchers') }}
+</div>

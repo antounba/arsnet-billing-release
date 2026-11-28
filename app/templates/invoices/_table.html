@@ -1,0 +1,70 @@
+{% from "partials/_macros.html" import empty_state, pagination %}
+{% if page.items %}
+<div class="overflow-x-auto">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>No. Invoice</th>
+        <th>Pelanggan / Pembeli</th>
+        <th>Periode &amp; Tempo</th>
+        <th>Total / Dibayar</th>
+        <th>Status</th>
+        <th class="text-right">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inv in page.items %}
+      {% set cust = customers_map.get(inv.customer_id) %}
+      <tr>
+        <td>
+          <a href="/invoices/{{ inv.id }}" class="font-mono font-semibold text-primary hover:underline">{{ inv.invoice_number }}</a>
+          <div class="text-xs text-slate-500">{{ inv.invoice_type|upper }}</div>
+        </td>
+        <td>
+          {% if cust %}
+          <a href="/customers/{{ cust.id }}" class="font-medium hover:text-primary">{{ cust.name }}</a>
+          <div class="text-xs text-slate-500 font-mono">{{ cust.customer_code }}</div>
+          {% else %}
+          <div class="font-medium">{{ inv.buyer_name or 'Pembeli Voucher' }}</div>
+          <div class="text-xs text-slate-500">{{ inv.buyer_phone or '-' }}</div>
+          {% endif %}
+        </td>
+        <td>
+          <div class="text-sm">{{ inv.period or '-' }}</div>
+          <div class="text-xs text-slate-500">Tempo: {{ inv.due_date|date }}</div>
+        </td>
+        <td>
+          <div class="font-semibold">{{ inv.total|rupiah }}</div>
+          <div class="text-xs text-slate-500">Dibayar: {{ inv.amount_paid|rupiah }}</div>
+        </td>
+        <td>
+          <span class="badge {{ 'badge-green' if inv.status == 'paid' else ('badge-red' if inv.status == 'overdue' else ('badge-amber' if inv.status in ('unpaid','partial') else 'badge-gray')) }}">
+            {{ inv.status|upper }}
+          </span>
+        </td>
+        <td>
+          <div class="flex justify-end gap-1">
+            <a href="/invoices/{{ inv.id }}" class="btn btn-ghost btn-sm"><i data-lucide="eye" class="h-3.5 w-3.5"></i>Detail</a>
+            {% if inv.status not in ('paid', 'cancelled') and current_user.has_permission('invoices.manage') %}
+            <button class="icon-btn" title="Edit Invoice" hx-get="/invoices/{{ inv.id }}/edit" hx-target="#modal-content" hx-indicator="#global-loader">
+              <i data-lucide="pencil" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
+            {% if inv.status in ('unpaid', 'overdue') and current_user.has_permission('invoices.manage') %}
+            <button class="icon-btn text-rose-500" title="Batalkan" hx-post="/invoices/{{ inv.id }}/cancel" hx-swap="none"
+                    hx-confirm="Batalkan invoice {{ inv.invoice_number }}?">
+              <i data-lucide="x-circle" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, '/invoices', 'invoice-table', filters) }}
+{% else %}
+{% call empty_state('Belum ada invoice', 'Buat invoice manual atau jalankan Auto Billing bulanan.', 'receipt') %}
+{% endcall %}
+{% endif %}

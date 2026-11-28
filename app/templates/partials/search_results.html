@@ -1,0 +1,17 @@
+{% if results %}
+<ul class="max-h-80 overflow-y-auto py-2">
+  {% for c in results %}
+  <li>
+    <a href="/customers/{{ c.id }}" class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800">
+      <div class="min-w-0">
+        <div class="truncate text-sm font-medium">{{ c.name }}</div>
+        <div class="truncate text-xs text-slate-500">{{ c.customer_code }}{% if c.pppoe %} · {{ c.pppoe.username }}{% endif %}{% if c.phone %} · {{ c.phone }}{% endif %}</div>
+      </div>
+      <i data-lucide="chevron-right" class="h-4 w-4 text-slate-400"></i>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% elif q and q|length >= 2 %}
+<div class="px-4 py-6 text-center text-sm text-slate-500">Tidak ada pelanggan cocok dengan "{{ q }}"</div>
+{% endif %}

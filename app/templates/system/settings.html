@@ -1,0 +1,177 @@
+{% extends "layouts/base.html" %}
+{% block title %}Pengaturan Sistem{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengaturan Usaha, Lisensi &amp; Sistem</h1>
+    <p class="text-sm text-slate-500">Atur identitas toko/ISP (white-label), aturan billing, lisensi aplikasi, pembaruan sistem, dan pengguna</p>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <!-- Identitas Usaha & Billing -->
+    <div class="card space-y-4">
+      <h2 class="font-semibold">Identitas Usaha / Toko &amp; Aturan Billing</h2>
+      <form hx-post="/settings" hx-swap="none" class="space-y-4 text-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label">Nama Usaha / ISP / Toko</label>
+            <input type="text" name="company_name" value="{{ cfg.company_name }}" class="input" placeholder="Contoh: ARS NET / TOKO WIFI" required>
+          </div>
+          <div>
+            <label class="label">Tagline / Subjudul</label>
+            <input type="text" name="company_tagline" value="{{ cfg.company_tagline }}" class="input" placeholder="Smart Billing">
+          </div>
+          <div>
+            <label class="label">No. Telepon / WhatsApp Usaha</label>
+            <input type="text" name="company_phone" value="{{ cfg.company_phone }}" class="input" placeholder="081234567890">
+          </div>
+          <div>
+            <label class="label">Alamat Usaha (tampil di Kuitansi)</label>
+            <input type="text" name="company_address" value="{{ cfg.company_address }}" class="input" placeholder="Jl. Merdeka No. 1, RT 01/RW 02">
+          </div>
+        </div>
+        <div>
+          <label class="label">Footer Kuitansi</label>
+          <input type="text" name="receipt_footer" value="{{ cfg.receipt_footer }}" class="input">
+        </div>
+        <div class="border-t border-slate-100 pt-3 dark:border-slate-800 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label">Tanggal Auto Billing (1-28)</label>
+            <input type="number" name="auto_billing_day" value="{{ cfg.auto_billing_day }}" min="1" max="28" class="input">
+          </div>
+          <div>
+            <label class="label">Grace Period Suspend (Hari)</label>
+            <input type="number" name="billing_grace_days" value="{{ cfg.billing_grace_days }}" min="0" max="30" class="input">
+          </div>
+          <div>
+            <label class="label">IP Printer Jaringan (Opsional)</label>
+            <input type="text" name="printer_ip" value="{{ cfg.printer_ip }}" class="input" placeholder="192.168.1.200">
+          </div>
+          <div>
+            <label class="label">Port Printer (Default 9100)</label>
+            <input type="number" name="printer_port" value="{{ cfg.printer_port }}" class="input">
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-6">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="auto_suspend_enabled" value="true" class="rounded" {{ 'checked' if cfg.auto_suspend_enabled == 'true' }}>
+            <span>Aktifkan Auto Suspend</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="auto_reactivate_enabled" value="true" class="rounded" {{ 'checked' if cfg.auto_reactivate_enabled == 'true' }}>
+            <span>Aktifkan Auto Reactivate saat Lunas</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Pengaturan</button>
+      </form>
+    </div>
+
+    <div class="space-y-6">
+      <!-- Lisensi Aplikasi -->
+      <div class="card space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold">Lisensi Aplikasi</h2>
+          {% if license_info.valid %}
+          <span class="badge badge-green">AKTIF</span>
+          {% elif license_info.status == 'expired' %}
+          <span class="badge badge-red">KEDALUWARSA</span>
+          {% else %}
+          <span class="badge badge-amber">{{ license_info.status|upper }}</span>
+          {% endif %}
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-500">Machine ID Server:</span>
+            <code class="font-mono font-bold text-primary select-all">{{ license_info.machine_id }}</code>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-500">Secret ID (harus cocok dgn License Server):</span>
+            <code class="font-mono text-slate-500">{{ license_info.secret_id }}</code>
+          </div>
+          <div class="text-slate-600 dark:text-slate-300">{{ license_info.message }}</div>
+          {% if license_info.payload %}
+          <div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-200 dark:border-slate-700">
+            <div>Pemilik: <b>{{ license_info.payload.licensee or '-' }}</b></div>
+            <div>Paket: <b>{{ (license_info.payload.plan or '-')|upper }}</b></div>
+            <div>Berlaku s/d: <b>{{ license_info.payload.expires_at or 'lifetime' }}</b></div>
+            <div>Batas: <b>{{ license_info.payload.max_customers or 'Unlimited' }} plg / {{ license_info.payload.max_routers or 'Unlimited' }} router</b></div>
+          </div>
+          {% endif %}
+        </div>
+
+        <form hx-post="/settings/license" hx-swap="none" class="space-y-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="label">Aktivasi License Key</label>
+          <textarea name="license_key" rows="2" class="textarea font-mono text-xs" placeholder="ARSNET-..." required></textarea>
+          <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="key-round" class="h-4 w-4"></i>Aktifkan Lisensi</button>
+        </form>
+      </div>
+
+      <!-- Update Aplikasi (Repo disembunyikan di .env) -->
+      <div class="card space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-semibold">Pembaruan Aplikasi</h2>
+            <p class="text-xs text-slate-500">Versi {{ update_info.version }} · Build <span class="font-mono">{{ update_info.local_commit }}</span></p>
+          </div>
+          <span class="badge {{ 'badge-green' if update_info.configured else 'badge-gray' }}">
+            {{ 'Terkoneksi' if update_info.configured else 'Belum Dikonfigurasi' }}
+          </span>
+        </div>
+
+        <div id="update-check-result"></div>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-ghost btn-sm"
+                  hx-post="/settings/update/check" hx-target="#update-check-result" hx-indicator="#global-loader">
+            <i data-lucide="refresh-cw" class="h-4 w-4"></i>Cek Pembaruan
+          </button>
+          {% if current_user.has_permission('users.manage') and update_info.configured %}
+          <button type="button" class="btn btn-primary btn-sm"
+                  hx-post="/settings/update/apply" hx-swap="none" hx-indicator="#global-loader"
+                  hx-confirm="Jalankan pembaruan aplikasi sekarang? Backup database SQLite otomatis dibuat sebelum update.">
+            <i data-lucide="download-cloud" class="h-4 w-4"></i>Update Sekarang
+          </button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if current_user.has_permission('users.manage') %}
+  <div class="card space-y-4">
+    <h2 class="font-semibold">Manajemen Pengguna (RBAC)</h2>
+    <form hx-post="/settings/users" hx-swap="none" class="grid gap-3 sm:grid-cols-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="text" name="username" class="input" placeholder="Username baru" required>
+      <input type="text" name="full_name" class="input" placeholder="Nama lengkap">
+      <input type="password" name="password" class="input" placeholder="Password (min 8 huruf+angka)" required>
+      <div class="flex gap-2">
+        <select name="role" class="select flex-1">
+          {% for r in roles %}<option value="{{ r.name }}">{{ r.label }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary"><i data-lucide="user-plus" class="h-4 w-4"></i>Tambah</button>
+      </div>
+    </form>
+
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td class="font-mono text-xs font-semibold">{{ u.username }}</td>
+            <td>{{ u.full_name }}</td>
+            <td><span class="badge badge-blue">{{ u.role.label if u.role else '-' }}</span></td>
+            <td>{% if u.is_active %}<span class="badge badge-green">Aktif</span>{% else %}<span class="badge badge-gray">Nonaktif</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

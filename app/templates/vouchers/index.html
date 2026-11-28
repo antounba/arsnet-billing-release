@@ -1,0 +1,56 @@
+{% extends "layouts/base.html" %}
+{% block title %}Hotspot Voucher{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hotspot Voucher</h1>
+      <p class="text-sm text-slate-500">Generate massal, sinkronisasi MikroTik, cetak thermal/PDF, dan export CSV</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/vouchers/export.csv?batch_code={{ filters.batch_code }}&status={{ filters.status }}" class="btn btn-ghost">
+        <i data-lucide="download" class="h-4 w-4"></i>Export CSV
+      </a>
+      <a href="/print/vouchers/pdf?batch_code={{ filters.batch_code }}" target="_blank" class="btn btn-ghost">
+        <i data-lucide="file-text" class="h-4 w-4"></i>PDF
+      </a>
+      <a href="/print/vouchers/thermal?batch_code={{ filters.batch_code }}" target="_blank" class="btn btn-ghost">
+        <i data-lucide="printer" class="h-4 w-4"></i>Thermal
+      </a>
+      {% if current_user.has_permission('vouchers.manage') %}
+      <button class="btn btn-ghost" hx-post="/vouchers/sync-pending" hx-swap="none" hx-indicator="#global-loader">
+        <i data-lucide="refresh-cw" class="h-4 w-4"></i>Sync ke MikroTik
+      </button>
+      <button class="btn btn-primary" hx-get="/vouchers/generate" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="ticket-plus" class="h-4 w-4"></i>Generate Voucher
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" hx-get="/vouchers" hx-target="#voucher-table" hx-trigger="change, submit" hx-push-url="true">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari kode / batch / pembeli..." class="input">
+      <select name="status" class="select">
+        <option value="">Semua Status</option>
+        {% for s in ['available','sold','active','used','expired','disabled'] %}
+        <option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s|upper }}</option>
+        {% endfor %}
+      </select>
+      <select name="batch_code" class="select">
+        <option value="">Semua Batch</option>
+        {% for b in batches %}<option value="{{ b }}" {{ 'selected' if filters.batch_code == b }}>{{ b }}</option>{% endfor %}
+      </select>
+      <select name="router_id" class="select">
+        <option value="">Semua Router</option>
+        {% for r in routers %}<option value="{{ r.id }}" {{ 'selected' if filters.router_id|string == r.id|string }}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-ghost">Filter</button>
+    </form>
+  </div>
+
+  <div id="voucher-table" class="card !p-0 overflow-hidden" hx-get="/vouchers" hx-trigger="vouchersChanged from:body" hx-swap="innerHTML">
+    {% include "vouchers/_table.html" %}
+  </div>
+</div>
+{% endblock %}

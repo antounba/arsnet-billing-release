@@ -1,0 +1,129 @@
+{% extends "layouts/base.html" %}
+{% block title %}Monitor {{ r.name }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div class="flex items-center gap-3">
+      <a href="/routers" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left" class="h-4 w-4"></i>Kembali</a>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ r.name }}</h1>
+          {% if mon.online %}<span class="badge badge-green">Online</span>{% else %}<span class="badge badge-red">Offline</span>{% endif %}
+          {% if mon.simulation %}<span class="badge badge-purple">Simulasi</span>{% endif %}
+        </div>
+        <p class="text-sm text-slate-500 font-mono">{{ r.host }}:{{ r.api_port }} · {{ r.board_name or '-' }} · RouterOS {{ r.routeros_version or '-' }}</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/routers/{{ r.id }}" class="btn btn-ghost"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh</a>
+      {% if current_user.has_permission('bindings.manage') %}
+      <button class="btn btn-ghost" hx-post="/bindings/pull" hx-vals='{"router_id":"{{ r.id }}"}' hx-swap="none" hx-indicator="#global-loader">
+        <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik IP Binding
+      </button>
+      {% endif %}
+      {% if current_user.has_permission('routers.manage') %}
+      <button class="btn btn-primary" hx-post="/routers/{{ r.id }}/sync" hx-swap="none" hx-indicator="#global-loader">
+        <i data-lucide="upload-cloud" class="h-4 w-4"></i>Sinkronkan Semua
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not mon.online %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-500">
+    Router tidak dapat dijangkau: {{ mon.error }}
+  </div>
+  {% else %}
+  <div class="grid gap-4 sm:grid-cols-4">
+    <div class="card"><div class="text-xs text-slate-500">Uptime</div><div class="mt-1 text-xl font-bold">{{ r.uptime or '-' }}</div></div>
+    <div class="card"><div class="text-xs text-slate-500">CPU Load</div><div class="mt-1 text-xl font-bold">{{ r.cpu_load or 0 }}%</div></div>
+    <div class="card"><div class="text-xs text-slate-500">Memory Bebas</div>
+      <div class="mt-1 text-xl font-bold">{{ ((r.memory_free or 0) / 1048576)|round(1) }} MB <span class="text-xs font-normal text-slate-500">/ {{ ((r.memory_total or 0) / 1048576)|round(1) }} MB</span></div>
+    </div>
+    <div class="card"><div class="text-xs text-slate-500">Sesi Aktif</div>
+      <div class="mt-1 text-xl font-bold">{{ mon.ppp_active|length }} PPP · {{ mon.hotspot_active|length }} HS</div>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">Interface ({{ mon.interfaces|length }})</div>
+      <table class="table">
+        <thead><tr><th>Nama</th><th>Tipe</th><th>Status</th><th>RX / TX</th></tr></thead>
+        <tbody>
+          {% for i in mon.interfaces %}
+          <tr>
+            <td class="font-mono text-xs font-semibold">{{ i.name }}</td>
+            <td>{{ i.type }}</td>
+            <td>{% if i.running %}<span class="badge badge-green">Running</span>{% else %}<span class="badge badge-gray">Down</span>{% endif %}</td>
+            <td class="font-mono text-xs">{{ (i.rx_byte / 1048576)|round(1) }} MB / {{ (i.tx_byte / 1048576)|round(1) }} MB</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">PPP Active ({{ mon.ppp_active|length }})</div>
+      {% if mon.ppp_active %}
+      <table class="table">
+        <thead><tr><th>Username</th><th>IP Address</th><th>Uptime</th><th>Caller-ID</th></tr></thead>
+        <tbody>
+          {% for s in mon.ppp_active %}
+          <tr>
+            <td class="font-mono text-xs font-semibold">{{ s.name }}</td>
+            <td class="font-mono text-xs">{{ s.address }}</td>
+            <td class="font-mono text-xs">{{ s.uptime }}</td>
+            <td class="font-mono text-xs">{{ s.caller_id or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="px-5 pb-5 text-sm text-slate-500">Tidak ada sesi PPPoE aktif.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">Log Operasi Router</div>
+      <table class="table">
+        <thead><tr><th>Waktu</th><th>Aksi</th><th>Status</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          {% for l in logs %}
+          <tr>
+            <td class="text-xs text-slate-500">{{ l.created_at|datetime }}</td>
+            <td class="font-mono text-xs">{{ l.action }}</td>
+            <td><span class="badge {{ 'badge-green' if l.status == 'success' else ('badge-amber' if l.status == 'queued' else 'badge-red') }}">{{ l.status }}</span></td>
+            <td class="text-xs">{{ l.message }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-slate-500">Belum ada log.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">Antrean Job Router ({{ jobs|length }})</div>
+      <table class="table">
+        <thead><tr><th>Aksi</th><th>Status</th><th>Percobaan</th><th>Error Terakhir</th></tr></thead>
+        <tbody>
+          {% for j in jobs %}
+          <tr>
+            <td class="font-mono text-xs">{{ j.action }}</td>
+            <td><span class="badge {{ 'badge-green' if j.status == 'done' else ('badge-amber' if j.status == 'pending' else 'badge-red') }}">{{ j.status }}</span></td>
+            <td class="text-xs">{{ j.attempts }}/{{ j.max_attempts }}</td>
+            <td class="text-xs text-rose-500">{{ j.last_error or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-slate-500">Tidak ada antrean job.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

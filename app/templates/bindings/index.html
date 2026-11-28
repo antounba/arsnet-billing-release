@@ -1,0 +1,59 @@
+{% extends "layouts/base.html" %}
+{% block title %}Hotspot Binding{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hotspot IP Binding</h1>
+      <p class="text-sm text-slate-500">Manajemen IP Binding, DHCP Server Lease Statik, ARP Statik, dan tarik data langsung dari MikroTik</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if routers %}
+      <form hx-post="/bindings/pull" hx-swap="none" hx-indicator="#global-loader" class="flex items-center gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <select name="router_id" class="select !w-auto" required>
+          {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-ghost">
+          <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik dari MikroTik
+        </button>
+      </form>
+      {% else %}
+      <a href="/routers" class="btn btn-ghost" title="Tambahkan router terlebih dahulu agar bisa menarik data IP Binding">
+        <i data-lucide="download-cloud" class="h-4 w-4"></i>Tarik dari MikroTik (Tambah Router dulu)
+      </a>
+      {% endif %}
+      <button class="btn btn-primary" hx-get="/bindings/new" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="plus" class="h-4 w-4"></i>Tambah Binding
+      </button>
+    </div>
+  </div>
+
+  {% if duplicate_macs %}
+  <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600 dark:text-amber-300">
+    <strong>Peringatan MAC Duplikat lintas router:</strong> {{ duplicate_macs|join(', ') }}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <form class="grid gap-3 sm:grid-cols-4" hx-get="/bindings" hx-target="#binding-table" hx-trigger="change, submit" hx-push-url="true">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari nama, MAC, IP..." class="input">
+      <select name="router_id" class="select">
+        <option value="">Semua Router</option>
+        {% for r in routers %}<option value="{{ r.id }}" {{ 'selected' if filters.router_id|string == r.id|string }}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <select name="binding_type" class="select">
+        <option value="">Semua Tipe</option>
+        <option value="regular" {{ 'selected' if filters.binding_type == 'regular' }}>Regular</option>
+        <option value="blocked" {{ 'selected' if filters.binding_type == 'blocked' }}>Blocked</option>
+        <option value="bypassed" {{ 'selected' if filters.binding_type == 'bypassed' }}>Bypassed</option>
+      </select>
+      <button type="submit" class="btn btn-ghost">Filter</button>
+    </form>
+  </div>
+
+  <div id="binding-table" class="card !p-0 overflow-hidden" hx-get="/bindings" hx-trigger="bindingsChanged from:body" hx-swap="innerHTML">
+    {% include "bindings/_table.html" %}
+  </div>
+</div>
+{% endblock %}

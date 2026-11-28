@@ -1,0 +1,123 @@
+{% extends "layouts/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block head %}<script src="/static/vendor/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
+      <p class="text-sm text-slate-500">Ringkasan operasional {{ settings.company_name }} — data langsung dari database</p>
+    </div>
+    <button class="btn btn-ghost" hx-get="/dashboard/stats" hx-target="#stats" hx-indicator="#global-loader">
+      <i data-lucide="refresh-cw" class="h-4 w-4"></i>Muat ulang
+    </button>
+  </div>
+
+  <div id="stats" hx-get="/dashboard/stats" hx-trigger="every 60s" hx-swap="innerHTML">
+    {% include "dashboard/_stats.html" %}
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="card lg:col-span-2">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Grafik Pembayaran</h2>
+          <p class="text-xs text-slate-500">Pembayaran sukses 6 bulan terakhir</p>
+        </div>
+        <span class="badge badge-blue">{{ revenue_chart["values"]|sum|rupiah }}</span>
+      </div>
+      {% if revenue_chart["values"]|sum > 0 %}
+      <div class="h-72"><canvas id="revenueChart"></canvas></div>
+      {% else %}
+      <div class="flex h-72 flex-col items-center justify-center text-center text-sm text-slate-500">
+        <i data-lucide="bar-chart-3" class="mb-3 h-10 w-10 text-slate-300 dark:text-slate-600"></i>
+        Belum ada pembayaran tercatat.<br><span class="text-xs">Grafik akan terisi otomatis setelah modul pembayaran (Tahap 3) digunakan.</span>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="mb-4">
+        <h2 class="font-semibold text-slate-900 dark:text-white">Pelanggan Baru</h2>
+        <p class="text-xs text-slate-500">Berdasarkan tanggal pemasangan</p>
+      </div>
+      {% if customer_chart["values"]|sum > 0 %}
+      <div class="h-72"><canvas id="customerChart"></canvas></div>
+      {% else %}
+      <div class="flex h-72 flex-col items-center justify-center text-center text-sm text-slate-500">
+        <i data-lucide="user-plus" class="mb-3 h-10 w-10 text-slate-300 dark:text-slate-600"></i>
+        Belum ada pelanggan baru dalam 6 bulan terakhir.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card !p-0">
+    <div class="flex items-center justify-between px-5 py-4">
+      <h2 class="font-semibold text-slate-900 dark:text-white">Aktivitas Terakhir</h2>
+      <span class="text-xs text-slate-500">Audit log</span>
+    </div>
+    {% if activities %}
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for a in activities %}
+      <li class="flex items-start gap-3 px-5 py-3">
+        <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg
+          {{ 'bg-rose-500/10 text-rose-500' if 'delete' in a.action or 'failed' in a.action else 'bg-primary/10 text-primary' }}">
+          <i data-lucide="{{ 'trash-2' if 'delete' in a.action else ('log-in' if a.action.startswith('auth') else ('package' if a.action.startswith('package') else 'activity')) }}" class="h-4 w-4"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm">{{ a.description }}</div>
+          <div class="text-xs text-slate-500">{{ a.username or 'sistem' }} · {{ a.created_at|datetime }}{% if a.ip_address %} · {{ a.ip_address }}{% endif %}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="px-5 pb-6 text-sm text-slate-500">Belum ada aktivitas.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var revenue = {{ revenue_chart|tojson }};
+  var customers = {{ customer_chart|tojson }};
+  var charts = [];
+  function build() {
+    charts.forEach(function (c) { c.destroy(); }); charts = [];
+    var col = window.chartColors();
+    var common = {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: col.text } },
+        y: { beginAtZero: true, grid: { color: col.grid }, ticks: { color: col.text, precision: 0 } }
+      }
+    };
+    var rc = document.getElementById('revenueChart');
+    if (rc) {
+      var ctx = rc.getContext('2d');
+      var g = ctx.createLinearGradient(0, 0, 0, 280);
+      g.addColorStop(0, 'rgba(59,130,246,0.35)'); g.addColorStop(1, 'rgba(139,92,246,0.02)');
+      charts.push(new Chart(ctx, {
+        type: 'line',
+        data: { labels: revenue.labels, datasets: [{ data: revenue.values, borderColor: '#3B82F6', backgroundColor: g, fill: true, tension: 0.35, pointRadius: 3 }] },
+        options: Object.assign({}, common, { plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return 'Rp ' + c.parsed.y.toLocaleString('id-ID'); } } } } })
+      }));
+    }
+    var cc = document.getElementById('customerChart');
+    if (cc) {
+      charts.push(new Chart(cc, {
+        type: 'bar',
+        data: { labels: customers.labels, datasets: [{ data: customers.values, backgroundColor: 'rgba(139,92,246,0.75)', borderRadius: 8, maxBarThickness: 32 }] },
+        options: common
+      }));
+    }
+  }
+  build();
+  document.addEventListener('themeChanged', build);
+})();
+</script>
+{% endblock %}

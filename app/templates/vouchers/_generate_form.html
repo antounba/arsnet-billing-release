@@ -1,0 +1,50 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{{ modal_header('Generate Voucher Massal', 'Voucher unik dibuat di database dan disinkronkan ke MikroTik') }}
+
+<form hx-post="/vouchers/generate" hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="label" for="f-router_id">Router MikroTik</label>
+      <select id="f-router_id" name="router_id" class="select"
+              hx-get="/vouchers/router-profiles" hx-trigger="change, load" hx-target="#hs-profiles">
+        <option value="">-- Pilih Router --</option>
+        {% for r in routers %}
+        <option value="{{ r.id }}" {{ 'selected' if values.get('router_id')|string == r.id|string or (not values.get('router_id') and loop.first) }}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% set pkg_opts = [] %}{% for p in packages %}{% set _ = pkg_opts.append((p.id, p.name ~ ' (' ~ (p.voucher_price|rupiah) ~ ')')) %}{% endfor %}
+    {{ select('package_id', 'Paket Hotspot', values, errors, pkg_opts, placeholder='-- Custom / Manual --') }}
+
+    {{ field('qty', 'Jumlah Voucher', values, errors, type='number', required=True, attrs='min="1" max="500"') }}
+    {{ field('prefix', 'Prefix Kode', values, errors, placeholder='ARS') }}
+    {{ field('code_length', 'Panjang Kode Acak', values, errors, type='number', attrs='min="4" max="12"') }}
+    <div>
+      <label class="label" for="f-hotspot_profile">Profil Hotspot (Override)</label>
+      <input id="f-hotspot_profile" name="hotspot_profile" type="text" list="hs-profiles"
+             value="{{ values.get('hotspot_profile', '') }}" class="input" placeholder="Ikut paket / otomatis dibuat jika belum ada">
+      <datalist id="hs-profiles"></datalist>
+      <p class="hint">Jika profil belum ada di WinBox, otomatis dibuatkan</p>
+    </div>
+    {{ field('price', 'Harga Voucher (Rp)', values, errors, type='text', placeholder='5.000', attrs='inputmode="numeric" data-money="1"', hint='0 = ikut harga paket') }}
+    {{ field('valid_days', 'Masa Berlaku (Hari)', values, errors, type='number', attrs='min="1" max="365"') }}
+    {{ field('duration_minutes', 'Durasi Custom (Menit)', values, errors, type='number', attrs='min="1"', hint='Kosong = ikut paket') }}
+    {{ field('quota_mb', 'Kuota Custom (MB)', values, errors, type='number', attrs='min="1"', hint='Kosong = ikut paket') }}
+  </div>
+
+  <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+    <input type="checkbox" name="same_user_pass" value="true" class="rounded">
+    <span>Samakan Password dengan Username (Mode Kode Voucher)</span>
+  </label>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary"><i data-lucide="sparkles" class="h-4 w-4"></i>Generate</button>
+  </div>
+</form>

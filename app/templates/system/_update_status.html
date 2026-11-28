@@ -1,0 +1,6 @@
+<div class="rounded-xl border p-3 text-xs space-y-1 {{ 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300' if u.update_available else ('border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' if u.checked else 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300') }}">
+  <div class="font-semibold">{{ u.message }}</div>
+  {% if u.remote_commit %}
+  <div class="font-mono opacity-80">Commit terbaru: {{ u.remote_commit }} · {{ u.remote_date }}</div>
+  {% endif %}
+</div>

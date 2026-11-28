@@ -1,0 +1,73 @@
+{% from "partials/_macros.html" import empty_state, pagination %}
+{% if page.items %}
+<div class="overflow-x-auto">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Nama / Perangkat</th>
+        <th>MAC &amp; IP Address</th>
+        <th>Router &amp; Profil</th>
+        <th>Tipe</th>
+        <th>Status</th>
+        <th class="text-right">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in page.items %}
+      <tr>
+        <td>
+          <div class="font-semibold text-slate-900 dark:text-white">{{ b.name }}</div>
+          <div class="text-xs text-slate-500">Pasang: {{ b.installation_date|date }}</div>
+        </td>
+        <td>
+          <div class="font-mono text-xs font-semibold">{{ b.mac_address }}</div>
+          <div class="font-mono text-xs text-slate-500">{{ b.ip_address or 'Dinamis' }}</div>
+        </td>
+        <td>
+          <div class="text-xs">{{ routers_map[b.router_id].name if b.router_id in routers_map else '-' }}</div>
+          <div class="text-xs text-slate-500">{{ b.hotspot_profile or '-' }} · {{ b.sync_status }}</div>
+          <div class="mt-1 flex flex-wrap gap-1">
+            {% if b.sync_dhcp_lease %}<span class="badge {{ 'badge-green' if b.dhcp_remote_id else 'badge-gray' }}">DHCP</span>{% endif %}
+            {% if b.sync_arp_static %}<span class="badge {{ 'badge-green' if b.arp_remote_id else 'badge-gray' }}">ARP{% if b.arp_interface %} ({{ b.arp_interface }}){% endif %}</span>{% endif %}
+            {% if b.rate_limit %}<span class="badge {{ 'badge-blue' if b.queue_remote_id else 'badge-gray' }}">Queue {{ b.rate_limit }}</span>{% endif %}
+          </div>
+        </td>
+        <td>
+          <span class="badge {{ 'badge-amber' if b.binding_type == 'bypassed' else ('badge-red' if b.binding_type == 'blocked' else 'badge-blue') }}">
+            {{ b.binding_type|upper }}
+          </span>
+        </td>
+        <td>
+          {% if b.is_enabled %}<span class="badge badge-green">Aktif</span>{% else %}<span class="badge badge-gray">Nonaktif</span>{% endif %}
+        </td>
+        <td>
+          <div class="flex justify-end gap-1">
+            {% if b.customer_id %}
+            <a href="/customers/{{ b.customer_id }}" class="icon-btn text-primary" title="Lihat Pelanggan"><i data-lucide="user-check" class="h-4 w-4"></i></a>
+            {% elif current_user.has_permission('customers.manage') %}
+            <button class="icon-btn text-emerald-500" title="Jadikan Pelanggan Bulanan" hx-post="/bindings/{{ b.id }}/convert-customer" hx-swap="none"
+                    hx-confirm="Daftarkan {{ b.name }} ({{ b.mac_address }}) sebagai Pelanggan Bulanan?">
+              <i data-lucide="user-plus" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
+            <button class="icon-btn" title="Sync MikroTik" hx-post="/bindings/{{ b.id }}/sync" hx-swap="none"><i data-lucide="refresh-cw" class="h-4 w-4"></i></button>
+            <button class="icon-btn" title="Enable/Disable" hx-post="/bindings/{{ b.id }}/toggle" hx-swap="none"><i data-lucide="power" class="h-4 w-4"></i></button>
+            <button class="icon-btn" title="Edit" hx-get="/bindings/{{ b.id }}/edit" hx-target="#modal-content"><i data-lucide="pencil" class="h-4 w-4"></i></button>
+            <button class="icon-btn text-rose-500" title="Hapus" hx-post="/bindings/{{ b.id }}/delete" hx-swap="none" hx-confirm="Hapus binding {{ b.mac_address }}?">
+              <i data-lucide="trash-2" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination(page, '/bindings', 'binding-table', filters) }}
+{% else %}
+{% call empty_state('Belum ada Hotspot Binding', 'Tambahkan perangkat MAC address untuk Hotspot IP Binding.', 'wifi') %}
+  <button class="btn btn-primary mt-4" hx-get="/bindings/new" hx-target="#modal-content">
+    <i data-lucide="plus" class="h-4 w-4"></i>Tambah Binding
+  </button>
+{% endcall %}
+{% endif %}

@@ -1,0 +1,59 @@
+{% extends "layouts/base.html" %}
+{% block title %}Invoice &amp; Billing{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Invoice &amp; Auto Billing</h1>
+      <p class="text-sm text-slate-500">Tagihan bulanan, pembayaran manual/QRIS, auto suspend, dan order auto voucher</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if current_user.has_permission('invoices.manage') %}
+      <button class="btn btn-ghost" hx-post="/invoices/generate-monthly" hx-vals='{"period":"{{ current_period }}"}'
+              hx-swap="none" hx-confirm="Generate tagihan bulanan periode {{ current_period }} untuk semua pelanggan aktif?">
+        <i data-lucide="calendar-plus" class="h-4 w-4"></i>Auto Billing {{ current_period }}
+      </button>
+      <button class="btn btn-ghost text-amber-500" hx-post="/invoices/run-auto-suspend" hx-swap="none"
+              hx-confirm="Jalankan pengecekan auto-suspend untuk pelanggan yang melewati grace period?">
+        <i data-lucide="shield-alert" class="h-4 w-4"></i>Proses Auto Suspend
+      </button>
+      {% endif %}
+      {% if current_user.has_permission('vouchers.manage') %}
+      <button class="btn btn-ghost" hx-get="/invoices/auto-voucher" hx-target="#modal-content">
+        <i data-lucide="qr-code" class="h-4 w-4"></i>Order Auto Voucher QRIS
+      </button>
+      {% endif %}
+      {% if current_user.has_permission('invoices.manage') %}
+      <button class="btn btn-primary" hx-get="/invoices/new" hx-target="#modal-content">
+        <i data-lucide="file-plus" class="h-4 w-4"></i>Buat Invoice
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" hx-get="/invoices" hx-target="#invoice-table" hx-trigger="change, submit" hx-push-url="true">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari no. invoice / nama..." class="input">
+      <select name="status" class="select">
+        <option value="">Semua Status</option>
+        {% for s in ['unpaid','partial','paid','overdue','cancelled'] %}
+        <option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s|upper }}</option>
+        {% endfor %}
+      </select>
+      <select name="invoice_type" class="select">
+        <option value="">Semua Jenis</option>
+        <option value="monthly" {{ 'selected' if filters.invoice_type == 'monthly' }}>Bulanan</option>
+        <option value="installation" {{ 'selected' if filters.invoice_type == 'installation' }}>Pemasangan</option>
+        <option value="voucher" {{ 'selected' if filters.invoice_type == 'voucher' }}>Voucher</option>
+        <option value="other" {{ 'selected' if filters.invoice_type == 'other' }}>Lainnya</option>
+      </select>
+      <input type="month" name="period" value="{{ filters.period }}" class="input">
+      <button type="submit" class="btn btn-ghost">Filter</button>
+    </form>
+  </div>
+
+  <div id="invoice-table" class="card !p-0 overflow-hidden" hx-get="/invoices" hx-trigger="invoicesChanged from:body" hx-swap="innerHTML">
+    {% include "invoices/_table.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{% set is_edit = invoice is not none %}
+
+{{ modal_header('Edit Invoice ' ~ invoice.invoice_number if is_edit else 'Buat Invoice Baru',
+                'Biaya paket otomatis mengikuti tarif bulanan pelanggan dan dapat diedit sesuai kebutuhan') }}
+
+<form hx-post="{{ '/invoices/' ~ invoice.id ~ '/edit' if is_edit else '/invoices' }}"
+      hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="label" for="f-customer_id">Pelanggan <span class="text-rose-500">*</span></label>
+      <select id="f-customer_id" name="customer_id" class="select {{ 'is-invalid' if errors.get('customer_id') }}" required
+              onchange="var o=this.selectedOptions[0]; var pa=document.getElementById('f-package_amount'); if(o && o.dataset.fee){ pa.value = window.formatRibuan ? window.formatRibuan(o.dataset.fee) : o.dataset.fee; } var dd=document.getElementById('f-due_date'); var per=document.getElementById('f-period'); if(o && o.dataset.due && per && per.value && !dd.value){ var parts=per.value.split('-'); if(parts.length===2){ var day=String(o.dataset.due).padStart(2,'0'); dd.value=parts[0]+'-'+parts[1]+'-'+day; } }">
+        <option value="">-- Pilih Pelanggan --</option>
+        {% for c in customers %}
+        <option value="{{ c.id }}"
+                data-fee="{{ c.monthly_fee|int }}"
+                data-due="{{ c.due_day }}"
+                {{ 'selected' if values.get('customer_id')|string == c.id|string }}>
+          {{ c.customer_code }} - {{ c.name }} ({{ c.monthly_fee|rupiah }}/bln)
+        </option>
+        {% endfor %}
+      </select>
+      {% if errors.get('customer_id') %}<p class="field-error">{{ errors.get('customer_id') }}</p>{% endif %}
+    </div>
+
+    {{ select('invoice_type', 'Jenis Tagihan', values, errors, [('monthly','Bulanan'),('installation','Pemasangan'),('other','Lainnya')]) }}
+    {{ field('period', 'Periode (YYYY-MM)', values, errors, type='month') }}
+    {{ field('due_date', 'Tanggal Jatuh Tempo', values, errors, type='date', hint='Kosong = ikut tanggal jatuh tempo pelanggan') }}
+    {{ field('package_amount', 'Biaya Paket (Rp)', values, errors, type='text', placeholder='150.000', attrs='inputmode="numeric" data-money="1"', hint='Otomatis dari biaya bulanan pelanggan, bisa diedit') }}
+    {{ field('addon_amount', 'Biaya Tambahan (Rp)', values, errors, type='text', placeholder='0', attrs='inputmode="numeric" data-money="1"') }}
+    {{ field('addon_description', 'Keterangan Biaya Tambahan', values, errors, placeholder='Misal: Kabel tambahan') }}
+    {{ field('discount', 'Diskon (Rp)', values, errors, type='text', placeholder='0', attrs='inputmode="numeric" data-money="1"') }}
+    {{ field('penalty', 'Denda (Rp)', values, errors, type='text', placeholder='0', attrs='inputmode="numeric" data-money="1"') }}
+    {{ field('notes', 'Catatan', values, errors, placeholder='Opsional') }}
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>{{ 'Simpan Perubahan' if is_edit else 'Simpan Invoice' }}</button>
+  </div>
+</form>

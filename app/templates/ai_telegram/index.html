@@ -1,0 +1,102 @@
+{% extends "layouts/base.html" %}
+{% block title %}Telegram Bot &amp; AI Agent{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Telegram Bot &amp; AI Agent</h1>
+        <span class="badge {{ 'badge-green' if tg_configured else 'badge-amber' }}">Telegram {{ 'Live' if tg_configured else 'Simulasi' }}</span>
+        <span class="badge {{ 'badge-green' if llm_configured else 'badge-blue' }}">AI {{ 'LLM API' if llm_configured else 'Rule-Based' }}</span>
+      </div>
+      <p class="text-sm text-slate-500">Otomatisasi operasional berbasis Function Whitelist dengan persetujuan admin untuk perintah berisiko</p>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card space-y-4">
+      <h2 class="font-semibold">Konsol AI Agent (Admin)</h2>
+      <form hx-post="/ai-telegram/command" hx-swap="none" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <textarea name="command" rows="3" class="textarea" placeholder='Contoh: "Cek router utama", "Berapa pelanggan yang belum membayar?", "Buat 5 voucher paket 1 hari", "Jalankan suspend pelanggan RTN-00001"' required></textarea>
+        <button type="submit" class="btn btn-primary"><i data-lucide="bot" class="h-4 w-4"></i>Jalankan Perintah AI</button>
+      </form>
+
+      {% if pending %}
+      <div class="border-t border-slate-100 pt-4 dark:border-slate-800 space-y-2">
+        <h3 class="text-xs font-semibold uppercase text-amber-500">Menunggu Persetujuan Admin ({{ pending|length }})</h3>
+        {% for p in pending %}
+        <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm space-y-2">
+          <div class="font-semibold">{{ p.function_name }} · <span class="font-normal text-slate-500">{{ p.command_text }}</span></div>
+          <div class="font-mono text-xs text-slate-500">{{ p.parameters_json }}</div>
+          <div class="flex gap-2">
+            <button class="btn btn-primary btn-sm" hx-post="/ai-telegram/logs/{{ p.id }}/approve" hx-swap="none">Setujui &amp; Eksekusi</button>
+            <button class="btn btn-danger btn-sm" hx-post="/ai-telegram/logs/{{ p.id }}/reject" hx-swap="none">Tolak</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card space-y-4">
+      <h2 class="font-semibold">Whitelist Telegram User ID</h2>
+      <form hx-post="/ai-telegram/telegram-users" hx-swap="none" class="grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="number" name="telegram_user_id" class="input" placeholder="Telegram User ID (angka)" required>
+        <input type="text" name="full_name" class="input" placeholder="Nama">
+        <select name="role" class="select">
+          <option value="admin">Admin</option>
+          <option value="customer">Pelanggan</option>
+        </select>
+        <select name="customer_id" class="select">
+          <option value="">-- Tautkan Pelanggan (jika role pelanggan) --</option>
+          {% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} - {{ c.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary sm:col-span-2"><i data-lucide="user-plus" class="h-4 w-4"></i>Daftarkan Telegram ID</button>
+      </form>
+
+      <table class="table">
+        <thead><tr><th>Telegram ID</th><th>Nama</th><th>Role</th><th></th></tr></thead>
+        <tbody>
+          {% for t in tg_users %}
+          <tr>
+            <td class="font-mono text-xs">{{ t.telegram_user_id }}</td>
+            <td class="text-sm">{{ t.full_name or t.telegram_username or '-' }}</td>
+            <td><span class="badge {{ 'badge-purple' if t.role == 'admin' else 'badge-blue' }}">{{ t.role|upper }}</span></td>
+            <td class="text-right">
+              <button class="icon-btn text-rose-500" hx-post="/ai-telegram/telegram-users/{{ t.id }}/delete" hx-swap="none">
+                <i data-lucide="trash-2" class="h-4 w-4"></i>
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-xs text-slate-500">Belum ada Telegram ID terdaftar.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card !p-0 overflow-hidden">
+    <div class="px-5 py-4 font-semibold">Riwayat Perintah AI Agent</div>
+    <table class="table">
+      <thead><tr><th>Waktu</th><th>Channel</th><th>Perintah</th><th>Fungsi</th><th>Status</th><th>Hasil</th></tr></thead>
+      <tbody>
+        {% for l in ai_logs %}
+        <tr>
+          <td class="text-xs text-slate-500">{{ l.created_at|datetime }}</td>
+          <td><span class="badge badge-gray">{{ l.channel }}</span></td>
+          <td class="text-xs max-w-xs">{{ l.command_text }}</td>
+          <td class="font-mono text-xs">{{ l.function_name or '-' }}</td>
+          <td><span class="badge {{ 'badge-green' if 'executed' in l.status else ('badge-amber' if l.status == 'pending_approval' else 'badge-red') }}">{{ l.status }}</span></td>
+          <td class="text-xs whitespace-pre-line">{{ l.result_text }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-slate-500">Belum ada log perintah AI.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

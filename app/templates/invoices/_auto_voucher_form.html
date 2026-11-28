@@ -1,0 +1,23 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{{ modal_header('Order Auto Voucher QRIS', 'Buat tagihan QRIS; setelah webhook lunas, voucher otomatis dibuat & dikirim') }}
+
+<form hx-post="/invoices/auto-voucher" hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% set pkg_opts = [] %}{% for p in packages %}{% set _ = pkg_opts.append((p.id, p.name ~ ' (' ~ (p.voucher_price|rupiah) ~ ')')) %}{% endfor %}
+    {{ select('package_id', 'Paket Voucher', values, errors, pkg_opts, required=True, placeholder='-- Pilih Paket Hotspot --') }}
+    {{ field('qty', 'Jumlah', values, errors, type='number', required=True, attrs='min="1" max="20"') }}
+    {{ field('buyer_name', 'Nama Pembeli', values, errors, required=True, placeholder='Nama pembeli') }}
+    {{ field('buyer_phone', 'WhatsApp Pembeli', values, errors, placeholder='081234567890', hint='Voucher dikirim ke WA ini saat lunas') }}
+    {{ select('provider', 'Gateway QRIS', values, errors, [('midtrans','Midtrans QRIS'),('xendit','Xendit QRIS')]) }}
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary"><i data-lucide="qr-code" class="h-4 w-4"></i>Buat QRIS</button>
+  </div>
+</form>

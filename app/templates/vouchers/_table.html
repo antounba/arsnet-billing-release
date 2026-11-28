@@ -1,0 +1,115 @@
+{% from "partials/_macros.html" import empty_state, pagination %}
+{% if page.items %}
+<form id="voucher-bulk-form"
+      x-data="{
+        selected: [],
+        allIds: [{% for v in page.items %}'{{ v.id }}'{% if not loop.last %},{% endif %}{% endfor %}],
+        toggleAll(checked) { this.selected = checked ? [...this.allIds] : []; }
+      }">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  {% if current_user.has_permission('vouchers.manage') %}
+  <div x-show="selected.length > 0" x-cloak
+       class="flex items-center justify-between gap-3 border-b border-slate-200 bg-rose-500/10 px-4 py-2.5 text-sm dark:border-slate-800">
+    <div class="font-medium text-rose-600 dark:text-rose-400">
+      <span x-text="selected.length"></span> voucher dipilih
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" class="btn btn-ghost btn-sm" @click="selected = []">Batal pilih</button>
+      <button type="button" class="btn btn-danger btn-sm"
+              hx-post="/vouchers/bulk-delete"
+              hx-include="#voucher-bulk-form"
+              hx-swap="none"
+              hx-indicator="#global-loader"
+              hx-confirm="Hapus semua voucher yang dicentang dari database dan MikroTik?">
+        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Hapus Terpilih
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          {% if current_user.has_permission('vouchers.manage') %}
+          <th class="w-10">
+            <input type="checkbox" class="rounded cursor-pointer"
+                   :checked="allIds.length > 0 && selected.length === allIds.length"
+                   @change="toggleAll($event.target.checked)"
+                   title="Pilih semua di halaman ini">
+          </th>
+          {% endif %}
+          <th>Kode / Password</th>
+          <th>Batch &amp; Profil</th>
+          <th>Harga &amp; Durasi</th>
+          <th>Router / Sync</th>
+          <th>Status</th>
+          <th class="text-right">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in page.items %}
+        <tr>
+          {% if current_user.has_permission('vouchers.manage') %}
+          <td>
+            <input type="checkbox" name="voucher_ids" value="{{ v.id }}" x-model="selected" class="rounded cursor-pointer">
+          </td>
+          {% endif %}
+          <td>
+            <div class="font-mono font-bold text-slate-900 dark:text-white">{{ v.username }}</div>
+            <div class="font-mono text-xs text-slate-500">Pass: {{ reveal_password(v) }}</div>
+          </td>
+          <td>
+            <div class="font-mono text-xs">{{ v.batch_code }}</div>
+            <div class="text-xs text-slate-500">{{ v.hotspot_profile }}{% if v.rate_limit %} · {{ v.rate_limit }}{% endif %}</div>
+          </td>
+          <td>
+            <div class="font-semibold">{{ v.price|rupiah }}</div>
+            <div class="text-xs text-slate-500">
+              {% if v.duration_minutes %}{{ v.duration_minutes }} mnt{% else %}Unlimited{% endif %}
+              {% if v.quota_mb %} · {{ v.quota_mb }} MB{% endif %}
+            </div>
+          </td>
+          <td>
+            <div class="text-xs">{{ routers_map[v.router_id].name if v.router_id in routers_map else '-' }}</div>
+            <span class="badge {{ 'badge-green' if v.sync_status == 'synced' else 'badge-amber' }}">{{ v.sync_status }}</span>
+          </td>
+          <td>
+            <span class="badge {{ 'badge-green' if v.status == 'available' else ('badge-blue' if v.status in ('sold','active') else 'badge-gray') }}">{{ v.status|upper }}</span>
+            {% if v.sold_to %}<div class="text-xs text-slate-500 mt-0.5">{{ v.sold_to }}</div>{% endif %}
+          </td>
+          <td>
+            <div class="flex justify-end gap-1">
+              {% if current_user.has_permission('vouchers.manage') %}
+                {% if v.status == 'available' %}
+                <button type="button" class="icon-btn text-emerald-500" title="Tandai Terjual" hx-post="/vouchers/{{ v.id }}/sold" hx-swap="none">
+                  <i data-lucide="shopping-bag" class="h-4 w-4"></i>
+                </button>
+                {% endif %}
+                <button type="button" class="icon-btn" title="Enable/Disable" hx-post="/vouchers/{{ v.id }}/toggle" hx-swap="none">
+                  <i data-lucide="power" class="h-4 w-4"></i>
+                </button>
+                <button type="button" class="icon-btn text-rose-500" title="Hapus" hx-post="/vouchers/{{ v.id }}/delete" hx-swap="none"
+                        hx-confirm="Hapus voucher {{ v.username }}?">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+{{ pagination(page, '/vouchers', 'voucher-table', filters) }}
+{% else %}
+{% call empty_state('Belum ada voucher', 'Generate batch voucher Hotspot pertama Anda.', 'ticket') %}
+  {% if current_user.has_permission('vouchers.manage') %}
+  <button class="btn btn-primary mt-4" hx-get="/vouchers/generate" hx-target="#modal-content">
+    <i data-lucide="ticket-plus" class="h-4 w-4"></i>Generate Voucher
+  </button>
+  {% endif %}
+{% endcall %}
+{% endif %}

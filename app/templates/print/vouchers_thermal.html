@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Cetak Voucher Thermal</title>
+  <style>
+    @page { size: {{ width_mm }}mm auto; margin: 2mm; }
+    body { font-family: 'Courier New', monospace; width: {{ width_mm }}mm; margin: 0 auto; padding: 4px; font-size: 11px; color: #000; }
+    .card { border: 1px dashed #000; padding: 6px; margin-bottom: 8px; page-break-inside: avoid; }
+    .center { text-align: center; }
+    .bold { font-weight: bold; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print center" style="margin-bottom:10px">
+    <button onclick="window.print()" style="padding:6px 14px;font-weight:bold;cursor:pointer">Cetak {{ vouchers|length }} Voucher ({{ width_mm }}mm)</button>
+  </div>
+  {% for v in vouchers %}
+  <div class="card">
+    <div class="center bold">{{ settings.company_name }} HOTSPOT</div>
+    <div class="center bold" style="font-size:13px;margin:4px 0">{{ v.price|rupiah }}</div>
+    <div>User : <span class="bold">{{ v.username }}</span></div>
+    <div>Pass : <span class="bold">{{ reveal_password(v) }}</span></div>
+    <div>Profil: {{ v.hotspot_profile }}</div>
+    <div>Durasi: {{ (v.duration_minutes ~ ' mnt') if v.duration_minutes else 'Unlimited' }}</div>
+  </div>
+  {% else %}
+  <div class="center">Tidak ada voucher.</div>
+  {% endfor %}
+</body>
+</html>

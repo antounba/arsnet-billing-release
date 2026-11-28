@@ -1,0 +1,102 @@
+{% from "partials/_macros.html" import field, select, modal_header %}
+{% set is_edit = binding is not none %}
+
+{{ modal_header('Edit Hotspot Binding' if is_edit else 'Tambah Hotspot Binding',
+                'Gunakan tipe Regular/Blocked demi keamanan. Tipe Bypass memerlukan konfirmasi eksplisit.') }}
+
+<form hx-post="{{ '/bindings/' ~ binding.id ~ '/edit' if is_edit else '/bindings' }}"
+      hx-target="#modal-content" hx-swap="innerHTML" class="p-6 space-y-4"
+      x-data="{ btype: '{{ values.get('binding_type', 'regular') }}' }">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" id="f-exclude_id" name="exclude_id" value="{{ binding.id if is_edit else '' }}">
+
+  {% if errors.get('__all__') %}
+  <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errors.get('__all__') }}</div>
+  {% endif %}
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    {{ field('name', 'Nama Pelanggan / Perangkat', values, errors, required=True, placeholder='CCTV Pos RW / HP Pak RT') }}
+    {{ field('mac_address', 'MAC Address', values, errors, required=True, placeholder='AA:BB:CC:DD:EE:FF') }}
+    <div>
+      <label class="label" for="f-ip_address">IP Address (Opsional)</label>
+      <input id="f-ip_address" name="ip_address" type="text"
+             value="{{ values.get('ip_address', '') if values.get('ip_address') is not none else '' }}"
+             placeholder="192.168.88.50"
+             class="input {{ 'is-invalid' if errors.get('ip_address') }}"
+             hx-get="/bindings/check-ip"
+             hx-trigger="input changed delay:400ms, change"
+             hx-target="#ip-check-info"
+             hx-include="#f-router_id, #f-mac_address, #f-exclude_id">
+      {% if errors.get('ip_address') %}<p class="field-error">{{ errors.get('ip_address') }}</p>{% endif %}
+      <div id="ip-check-info"></div>
+    </div>
+    <div>
+      <label class="label" for="f-router_id">Router MikroTik</label>
+      <select id="f-router_id" name="router_id" class="select {{ 'is-invalid' if errors.get('router_id') }}"
+              hx-get="/bindings/check-ip"
+              hx-trigger="change"
+              hx-target="#ip-check-info"
+              hx-include="#f-ip_address, #f-mac_address, #f-exclude_id">
+        <option value="">-- Pilih Router --</option>
+        {% for r in routers %}
+        <option value="{{ r.id }}" {{ 'selected' if values.get('router_id')|string == r.id|string }}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.get('router_id') %}<p class="field-error">{{ errors.get('router_id') }}</p>{% endif %}
+    </div>
+    {% set pkg_opts = [] %}{% for p in packages %}{% set _ = pkg_opts.append((p.id, p.name)) %}{% endfor %}
+    {{ select('package_id', 'Paket Hotspot', values, errors, pkg_opts, placeholder='-- Opsional --') }}
+    {{ field('hotspot_profile', 'Server Hotspot', values, errors, placeholder='hotspot1 (kosong = auto deteksi)') }}
+    {{ field('installation_date', 'Tanggal Pasang', values, errors, type='date') }}
+    <div>
+      <label class="label" for="f-binding_type">Tipe Binding</label>
+      <select id="f-binding_type" name="binding_type" x-model="btype" class="select">
+        <option value="regular">Regular (Tetap Autentikasi)</option>
+        <option value="blocked">Blocked (Blokir Akses)</option>
+        <option value="bypassed">Bypassed (Lewati Login Hotspot)</option>
+      </select>
+    </div>
+    {{ field('arp_interface', 'Interface ARP Statik (Opsional)', values, errors, placeholder='Auto / bridge-hotspot',
+             hint='Kosong = deteksi otomatis dari router') }}
+    {{ field('dhcp_server', 'DHCP Server (Opsional)', values, errors, placeholder='Auto / dhcp-hotspot',
+             hint='Kosong = default DHCP server router') }}
+    {{ field('download_mbps', 'Bandwidth Download (Mbps)', values, errors, type='number', placeholder='Contoh: 10', attrs='min="0" step="0.5"') }}
+    {{ field('upload_mbps', 'Bandwidth Upload (Mbps)', values, errors, type='number', placeholder='Contoh: 5', attrs='min="0" step="0.5"') }}
+  </div>
+
+  <div class="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800 space-y-2 text-sm">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Otomatisasi MikroTik (jika IP Address diisi)</div>
+    <div class="flex flex-wrap gap-5">
+      <label class="inline-flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" name="sync_dhcp_lease" value="true" class="rounded" {{ 'checked' if values.get('sync_dhcp_lease', True) }}>
+        <span>DHCP Server Lease Statik</span>
+      </label>
+      <label class="inline-flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" name="sync_arp_static" value="true" class="rounded" {{ 'checked' if values.get('sync_arp_static', True) }}>
+        <span>ARP Statik</span>
+      </label>
+      <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-primary">
+        <input type="checkbox" name="sync_simple_queue" value="true" class="rounded" {{ 'checked' if values.get('sync_simple_queue', True) }}>
+        <span>Simple Queue (Bandwidth)</span>
+      </label>
+    </div>
+  </div>
+
+  <div x-show="btype === 'bypassed'" x-cloak class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-700 dark:text-amber-300 space-y-2">
+    <p><strong>Peringatan Keamanan:</strong> Tipe <code>bypassed</code> mengizinkan perangkat mengakses internet tanpa autentikasi Hotspot (rentan terhadap MAC spoofing). Pastikan perangkat berada pada jaringan terpercaya dan dibatasi bandwidth-nya.</p>
+    <label class="inline-flex items-center gap-2 font-semibold cursor-pointer">
+      <input type="checkbox" name="confirm_bypass" value="true" class="rounded" {{ 'checked' if values.get('confirm_bypass') }}>
+      <span>Saya memahami risiko keamanan dan menyetujui mode bypassed</span>
+    </label>
+  </div>
+
+  <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+    <input type="checkbox" name="is_enabled" value="true" class="rounded" {{ 'checked' if values.get('is_enabled', True) }}>
+    <span>Binding Aktif</span>
+  </label>
+
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan</button>
+  </div>
+</form>

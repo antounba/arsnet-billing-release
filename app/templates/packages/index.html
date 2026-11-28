@@ -1,0 +1,48 @@
+{% extends "layouts/base.html" %}
+{% block title %}Paket Internet{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Paket Internet</h1>
+      <p class="text-sm text-slate-500">Kelola paket PPPoE &amp; Hotspot, tarif, kecepatan, dan pemetaan profil MikroTik</p>
+    </div>
+    {% if current_user.has_permission('packages.manage') %}
+    <button class="btn btn-primary" hx-get="/packages/new" hx-target="#modal-content" hx-indicator="#global-loader">
+      <i data-lucide="plus" class="h-4 w-4"></i>Tambah Paket
+    </button>
+    {% endif %}
+  </div>
+
+  <div class="card !p-4">
+    <form id="package-filter" class="grid gap-3 sm:grid-cols-4"
+          hx-get="/packages" hx-target="#package-table" hx-push-url="true" hx-indicator="#global-loader"
+          hx-trigger="submit, change from:select, input changed delay:350ms from:input[name='q']">
+      <div class="relative sm:col-span-2">
+        <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Cari nama paket atau profil MikroTik…" class="input pl-9">
+      </div>
+      <select name="service_type" class="select">
+        <option value="">Semua Layanan</option>
+        <option value="pppoe" {{ 'selected' if filters.service_type == 'pppoe' }}>PPPoE</option>
+        <option value="hotspot" {{ 'selected' if filters.service_type == 'hotspot' }}>Hotspot</option>
+      </select>
+      <div class="flex gap-2">
+        <select name="status" class="select flex-1">
+          <option value="">Semua Status</option>
+          <option value="active" {{ 'selected' if filters.status == 'active' }}>Aktif</option>
+          <option value="inactive" {{ 'selected' if filters.status == 'inactive' }}>Nonaktif</option>
+        </select>
+        {% if filters.q or filters.service_type or filters.status %}
+        <a href="/packages" class="btn btn-ghost" title="Reset"><i data-lucide="rotate-ccw" class="h-4 w-4"></i></a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div id="package-table" class="card !p-0 overflow-hidden table-wrap"
+       hx-get="/packages" hx-trigger="packagesChanged from:body" hx-include="#package-filter" hx-indicator="#global-loader">
+    {% include "packages/_table.html" %}
+  </div>
+</div>
+{% endblock %}

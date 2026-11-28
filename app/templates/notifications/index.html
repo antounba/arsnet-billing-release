@@ -1,0 +1,103 @@
+{% extends "layouts/base.html" %}
+{% block title %}Notifikasi &amp; WhatsApp Fonnte{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">WhatsApp Gateway (Fonnte)</h1>
+        {% if fonnte_configured %}<span class="badge badge-green">Live</span>{% else %}<span class="badge badge-amber">Mode Simulasi</span>{% endif %}
+      </div>
+      <p class="text-sm text-slate-500">Antrean pengiriman non-blocking, template pesan, reminder H-7/H-3/H-1/H+1/H+3, dan broadcast</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-ghost" hx-post="/notifications/run-reminders" hx-swap="none"><i data-lucide="bell-ring" class="h-4 w-4"></i>Cek Reminder</button>
+      <button class="btn btn-primary" hx-post="/notifications/process-queue" hx-swap="none"><i data-lucide="send" class="h-4 w-4"></i>Kirim Antrean</button>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card space-y-4">
+      <h2 class="font-semibold">Template Pesan &amp; Jadwal Reminder</h2>
+      <form hx-post="/notifications/templates" hx-swap="none" class="space-y-3 text-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label">Jadwal Reminder (hari relatif tempo)</label>
+            <input type="text" name="reminder_days" value="{{ cfg.reminder_days }}" class="input" placeholder="-7,-3,-1,1,3">
+          </div>
+          <div>
+            <label class="label">Jam Kirim Reminder (0-23)</label>
+            <input type="number" name="reminder_hour" value="{{ cfg.reminder_hour }}" min="0" max="23" class="input">
+          </div>
+        </div>
+        <div><label class="label">Template Reminder</label><textarea name="tpl_reminder" rows="2" class="textarea">{{ cfg.tpl_reminder }}</textarea></div>
+        <div><label class="label">Template Lunas</label><textarea name="tpl_paid" rows="2" class="textarea">{{ cfg.tpl_paid }}</textarea></div>
+        <div><label class="label">Template Voucher</label><textarea name="tpl_voucher" rows="3" class="textarea">{{ cfg.tpl_voucher }}</textarea></div>
+        <div><label class="label">Template Gangguan</label><textarea name="tpl_outage" rows="2" class="textarea">{{ cfg.tpl_outage }}</textarea></div>
+        <div><label class="label">Template Maintenance</label><textarea name="tpl_maintenance" rows="2" class="textarea">{{ cfg.tpl_maintenance }}</textarea></div>
+        <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Template</button>
+      </form>
+    </div>
+
+    <div class="card space-y-4">
+      <h2 class="font-semibold">Kirim Pengumuman (Broadcast)</h2>
+      <form hx-post="/notifications/broadcast" hx-swap="none" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div>
+          <label class="label">Jenis Pengumuman</label>
+          <select name="kind" class="select">
+            <option value="outage">Pengumuman Gangguan</option>
+            <option value="maintenance">Notifikasi Maintenance</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Isi Pesan</label>
+          <textarea name="message" rows="4" class="textarea" placeholder="Tulis info gangguan atau jadwal maintenance jaringan..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary"><i data-lucide="megaphone" class="h-4 w-4"></i>Masukkan ke Antrean Broadcast</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">Antrean Notifikasi ({{ jobs|length }})</div>
+      <table class="table">
+        <thead><tr><th>Tujuan</th><th>Tipe</th><th>Status</th><th>Coba</th></tr></thead>
+        <tbody>
+          {% for j in jobs %}
+          <tr>
+            <td class="font-mono text-xs">{{ j.recipient }}<div class="text-slate-500 truncate max-w-xs">{{ j.message[:60] }}</div></td>
+            <td class="text-xs">{{ j.template_code or '-' }}</td>
+            <td><span class="badge {{ 'badge-green' if j.status == 'sent' else ('badge-amber' if j.status == 'pending' else 'badge-red') }}">{{ j.status }}</span></td>
+            <td class="text-xs">{{ j.attempts }}/{{ j.max_attempts }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-slate-500">Antrean kosong.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-5 py-4 font-semibold">Log Pengiriman Terakhir</div>
+      <table class="table">
+        <thead><tr><th>Waktu</th><th>Tujuan</th><th>Status</th><th>Respon</th></tr></thead>
+        <tbody>
+          {% for l in logs %}
+          <tr>
+            <td class="text-xs text-slate-500">{{ l.created_at|datetime }}</td>
+            <td class="font-mono text-xs">{{ l.recipient }}</td>
+            <td><span class="badge {{ 'badge-green' if l.status == 'sent' else 'badge-red' }}">{{ l.status }}</span></td>
+            <td class="text-xs">{{ l.response }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-slate-500">Belum ada log pengiriman.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "layouts/base.html" %}
+{% block title %}Backup &amp; Restore Database{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Backup &amp; Recovery SQLite</h1>
+      <p class="text-sm text-slate-500">Backup konsisten menggunakan SQLite Backup API + validasi PRAGMA integrity_check</p>
+    </div>
+    <button class="btn btn-primary" hx-post="/backups/create" hx-swap="none" hx-indicator="#global-loader">
+      <i data-lucide="database-backup" class="h-4 w-4"></i>Buat Backup Sekarang
+    </button>
+  </div>
+
+  <div class="card !p-0 overflow-hidden">
+    <table class="table">
+      <thead><tr><th>Nama File</th><th>Ukuran</th><th>Waktu</th><th class="text-right">Aksi</th></tr></thead>
+      <tbody>
+        {% for b in backups %}
+        <tr>
+          <td class="font-mono text-xs font-semibold">{{ b.filename }}</td>
+          <td>{{ b.size_kb }} KB</td>
+          <td class="text-xs text-slate-500">{{ b.modified_at|datetime }}</td>
+          <td>
+            <div class="flex justify-end gap-2">
+              <a href="/backups/download/{{ b.filename }}" class="btn btn-ghost btn-sm"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</a>
+              <button class="btn btn-danger btn-sm" hx-post="/backups/restore/{{ b.filename }}" hx-swap="none"
+                      hx-confirm="Restore database dari {{ b.filename }}? Snapshot keamanan akan dibuat otomatis sebelum restore.">
+                <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Restore
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center py-8 text-slate-500">Belum ada file backup.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

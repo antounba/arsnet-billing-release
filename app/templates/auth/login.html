@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · {{ settings.app_name }}</title>
+  <link rel="icon" href="/static/images/logo.svg" type="image/svg+xml">
+  <script>
+    (function () { if (localStorage.getItem('arsnet-theme') !== 'light') document.documentElement.classList.add('dark'); })();
+  </script>
+  <script src="/static/vendor/tailwind.js"></script>
+  <script src="/static/js/tailwind.config.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="min-h-full bg-slate-50 dark:bg-darkbg text-slate-800 dark:text-slate-200 antialiased">
+  <div class="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div class="pointer-events-none absolute -top-40 -left-40 h-96 w-96 rounded-full bg-primary/30 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-secondary/30 blur-3xl"></div>
+
+    <div class="relative w-full max-w-md">
+      <div class="mb-8 flex flex-col items-center text-center">
+        <img src="/static/images/logo.svg" class="h-14 w-14" alt="logo">
+        <h1 class="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ settings.app_name }}</h1>
+        <p class="mt-1 text-sm text-slate-500">Masuk untuk mengelola jaringan RT/RW Net Anda</p>
+      </div>
+
+      <div class="card !p-8 shadow-xl">
+        {% if error %}
+        <div class="mb-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-300" role="alert">{{ error }}</div>
+        {% endif %}
+        <form method="post" action="/login" class="space-y-5" onsubmit="this.querySelector('button').disabled=true">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <label class="label" for="username">Username</label>
+            <input id="username" name="username" value="{{ username }}" class="input" autocomplete="username" required autofocus maxlength="50">
+          </div>
+          <div>
+            <label class="label" for="password">Password</label>
+            <input id="password" name="password" type="password" class="input" autocomplete="current-password" required maxlength="256">
+          </div>
+          <button class="btn btn-primary w-full !py-3">Masuk</button>
+        </form>
+      </div>
+      <p class="mt-6 text-center text-xs text-slate-500">&copy; {{ settings.company_name }} · Smart Billing</p>
+    </div>
+  </div>
+</body>
+</html>

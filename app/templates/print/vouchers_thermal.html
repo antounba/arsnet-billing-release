@@ -18,7 +18,7 @@
   </div>
   {% for v in vouchers %}
   <div class="card">
-    <div class="center bold">{{ settings.company_name }} HOTSPOT</div>
+    <div class="center bold">{{ brand.name }} HOTSPOT</div>
     <div class="center bold" style="font-size:13px;margin:4px 0">{{ v.price|rupiah }}</div>
     <div>User : <span class="bold">{{ v.username }}</span></div>
     <div>Pass : <span class="bold">{{ reveal_password(v) }}</span></div>

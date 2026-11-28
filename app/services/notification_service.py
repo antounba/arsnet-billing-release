@@ -97,6 +97,78 @@ def enqueue_payment_receipt(db: Session, invoice: Invoice, payment: Payment) -> 
     )
 
 
+def send_voucher_whatsapp(
+    db: Session,
+    voucher: HotspotVoucher,
+    phone: str,
+    *,
+    user: User | None = None,
+) -> tuple[bool, str]:
+    """Send a single Hotspot voucher immediately via WhatsApp Fonnte and log the result."""
+    clean_phone = "".join(ch for ch in (phone or "") if ch.isdigit() or ch == "+").strip()
+    if len(clean_phone) < 8:
+        return False, "Nomor WhatsApp tidak valid (minimal 8 digit)."
+
+    from app.templating import get_brand
+
+    tpl = settings_service.get_setting(db, "tpl_voucher")
+    msg = _render_tpl(
+        tpl,
+        {
+            "company": get_brand()["name"],
+            "paket": voucher.hotspot_profile,
+            "username": voucher.username,
+            "password": voucher_service.reveal_password(voucher),
+            "berlaku": voucher.valid_until.strftime("%d/%m/%Y") if voucher.valid_until else "-",
+        },
+    )
+    ts = now()
+    job = NotificationJob(
+        channel="whatsapp",
+        recipient=clean_phone[:60],
+        template_code="voucher_manual",
+        message=msg,
+        status="pending",
+        attempts=1,
+        next_run_at=ts,
+    )
+    db.add(job)
+    db.flush()
+
+    fonnte = FonnteClient()
+    res = fonnte.send_message(clean_phone, msg)
+    db.add(
+        NotificationLog(
+            job_id=job.id,
+            channel="whatsapp",
+            recipient=clean_phone[:60],
+            status="sent" if res.ok else "failed",
+            response=(res.detail or "")[:500],
+            created_at=ts,
+        )
+    )
+    if res.ok:
+        job.status = "sent"
+        job.sent_at = ts
+        job.last_error = None
+    else:
+        job.status = "failed"
+        job.last_error = (res.detail or "")[:500]
+
+    audit(
+        db,
+        "voucher.whatsapp",
+        f"Kirim voucher {voucher.username} ke WA {clean_phone} ({'OK' if res.ok else 'GAGAL'})",
+        user=user,
+        entity_type="voucher",
+        entity_id=voucher.id,
+    )
+    db.commit()
+    if res.ok:
+        return True, f"Voucher {voucher.username} berhasil dikirim ke WA {clean_phone}"
+    return False, f"Gagal mengirim WA Fonnte: {res.detail}"
+
+
 def enqueue_voucher_delivery(db: Session, invoice: Invoice, vouchers: list[HotspotVoucher]) -> list[NotificationJob]:
     phone = invoice.buyer_phone
     if not phone or not vouchers:

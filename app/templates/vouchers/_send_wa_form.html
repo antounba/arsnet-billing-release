@@ -1,0 +1,51 @@
+<div class="p-6">
+  <div class="mb-4 flex items-center justify-between">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900 dark:text-white">Kirim Voucher via WA Fonnte</h2>
+      <p class="text-xs text-slate-500">Kode: <span class="font-mono font-bold">{{ v.username }}</span> · {{ v.hotspot_profile }} · {{ v.price|rupiah }}</p>
+    </div>
+    <button type="button" class="icon-btn" @click="modalOpen=false"><i data-lucide="x" class="h-4 w-4"></i></button>
+  </div>
+
+  {% if error %}
+  <div class="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-600 dark:text-rose-400">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  <form hx-post="/vouchers/{{ v.id }}/send-wa" hx-target="#modal-content" hx-indicator="#global-loader" class="space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50 space-y-1">
+      <div class="flex justify-between"><span class="text-slate-500">Username</span><span class="font-mono font-bold">{{ v.username }}</span></div>
+      <div class="flex justify-between"><span class="text-slate-500">Password</span><span class="font-mono font-bold">{{ password }}</span></div>
+      <div class="flex justify-between"><span class="text-slate-500">Paket / Profil</span><span>{{ v.hotspot_profile }}</span></div>
+      <div class="flex justify-between"><span class="text-slate-500">Harga</span><span class="font-semibold">{{ v.price|rupiah }}</span></div>
+    </div>
+
+    <div>
+      <label class="label">Nomor WhatsApp Tujuan *</label>
+      <input type="text" name="phone" value="{{ phone }}" class="input font-mono" placeholder="Contoh: 081234567890" required autofocus>
+      <p class="mt-1 text-xs text-slate-500">Masukkan nomor WA pembeli (format 08... atau 628...).</p>
+    </div>
+
+    <div>
+      <label class="label">Nama Pembeli (Opsional)</label>
+      <input type="text" name="buyer_name" value="{{ buyer_name }}" class="input" placeholder="Contoh: Budi">
+    </div>
+
+    {% if v.status == 'available' %}
+    <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+      <input type="checkbox" name="mark_sold" value="true" class="rounded" {{ 'checked' if mark_sold }}>
+      <span>Sekaligus tandai voucher sebagai <b>SOLD</b> (Terjual)</span>
+    </label>
+    {% endif %}
+
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" class="btn btn-ghost" @click="modalOpen=false">Batal</button>
+      <button type="submit" class="btn btn-primary">
+        <i data-lucide="send" class="h-4 w-4"></i>Kirim via WA
+      </button>
+    </div>
+  </form>
+</div>

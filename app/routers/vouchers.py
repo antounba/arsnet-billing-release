@@ -10,7 +10,7 @@ from app.dependencies import csrf_protect, require_permission
 from app.integrations.mikrotik import MikroTikError, get_mikrotik_client
 from app.models import HotspotVoucher, Package, Router, User
 from app.schemas.hotspot import VoucherBatchForm
-from app.services import package_service, router_service, voucher_service
+from app.services import notification_service, package_service, router_service, voucher_service
 from app.services.customer_service import ServiceError
 from app.templating import is_htmx, render
 from app.utils.forms import parse_form
@@ -190,6 +190,64 @@ async def mark_sold(request: Request, voucher_id: int, user: User = Depends(requ
     buyer = str(form.get("sold_to", "Loket"))
     voucher_service.mark_sold(db, v, buyer, user, request)
     return toast_response(f"Voucher {v.username} ditandai terjual", events=["vouchersChanged"], close_modal=False)
+
+
+@router.post("/{voucher_id}/cancel-sold")
+def cancel_sold(request: Request, voucher_id: int, user: User = Depends(require_permission("vouchers.manage")), db: Session = Depends(get_db)):
+    if not (user.role and user.role.name in ("superadmin", "admin")):
+        raise HTTPException(403, "Hanya Admin / Super Admin yang dapat membatalkan status SOLD")
+    v = _get(db, voucher_id)
+    try:
+        voucher_service.cancel_sold(db, v, user, request)
+    except ServiceError as exc:
+        return toast_response(exc.message, "warning", close_modal=False)
+    return toast_response(f"Status SOLD voucher {v.username} dibatalkan (kembali AVAILABLE)", events=["vouchersChanged"], close_modal=False)
+
+
+@router.get("/{voucher_id}/send-wa")
+def send_wa_form(request: Request, voucher_id: int, user: User = Depends(require_permission("vouchers.manage")), db: Session = Depends(get_db)):
+    v = _get(db, voucher_id)
+    return render(
+        request,
+        "vouchers/_send_wa_form.html",
+        {
+            "v": v,
+            "password": voucher_service.reveal_password(v),
+            "phone": "",
+            "buyer_name": "",
+            "mark_sold": v.status == "available",
+            "error": "",
+        },
+    )
+
+
+@router.post("/{voucher_id}/send-wa")
+async def send_wa_submit(request: Request, voucher_id: int, user: User = Depends(require_permission("vouchers.manage")), db: Session = Depends(get_db)):
+    v = _get(db, voucher_id)
+    form = await request.form()
+    phone = str(form.get("phone") or "").strip()
+    buyer_name = str(form.get("buyer_name") or "").strip()
+    should_mark_sold = str(form.get("mark_sold") or "").lower() in ("true", "1", "on", "yes")
+
+    ok, msg = notification_service.send_voucher_whatsapp(db, v, phone, user=user)
+    if not ok:
+        return render(
+            request,
+            "vouchers/_send_wa_form.html",
+            {
+                "v": v,
+                "password": voucher_service.reveal_password(v),
+                "phone": phone,
+                "buyer_name": buyer_name,
+                "mark_sold": should_mark_sold,
+                "error": msg,
+            },
+        )
+    if should_mark_sold and v.status == "available":
+        sold_label = f"{buyer_name} ({phone})" if buyer_name else f"WA {phone}"
+        voucher_service.mark_sold(db, v, sold_label, user, request)
+        msg = f"{msg} & ditandai SOLD"
+    return toast_response(msg, "success", events=["vouchersChanged"])
 
 
 @router.post("/{voucher_id}/toggle")

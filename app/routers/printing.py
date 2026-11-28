@@ -144,3 +144,25 @@ def vouchers_thermal(
             "reveal_password": voucher_service.reveal_password,
         },
     )
+
+
+@router.get("/voucher/{voucher_id}/thermal")
+def single_voucher_thermal(
+    request: Request,
+    voucher_id: int,
+    width: int = 58,
+    user: User = Depends(require_permission("vouchers.view")),
+    db: Session = Depends(get_db),
+):
+    v = db.get(HotspotVoucher, voucher_id)
+    if v is None:
+        raise HTTPException(404, "Voucher tidak ditemukan")
+    return render(
+        request,
+        "print/vouchers_thermal.html",
+        {
+            "vouchers": [v],
+            "width_mm": 80 if width >= 72 else 58,
+            "reveal_password": voucher_service.reveal_password,
+        },
+    )

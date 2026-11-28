@@ -81,10 +81,23 @@
           </td>
           <td>
             <div class="flex justify-end gap-1">
+              <a href="/print/voucher/{{ v.id }}/thermal" target="_blank" class="icon-btn text-sky-500" title="Cetak Struk Voucher">
+                <i data-lucide="printer" class="h-4 w-4"></i>
+              </a>
               {% if current_user.has_permission('vouchers.manage') %}
+                <button type="button" class="icon-btn text-emerald-500" title="Kirim via WA Fonnte"
+                        hx-get="/vouchers/{{ v.id }}/send-wa" hx-target="#modal-content" hx-indicator="#global-loader">
+                  <i data-lucide="message-circle" class="h-4 w-4"></i>
+                </button>
                 {% if v.status == 'available' %}
-                <button type="button" class="icon-btn text-emerald-500" title="Tandai Terjual" hx-post="/vouchers/{{ v.id }}/sold" hx-swap="none">
+                <button type="button" class="icon-btn text-emerald-500" title="Tandai Terjual (Sold)" hx-post="/vouchers/{{ v.id }}/sold" hx-swap="none">
                   <i data-lucide="shopping-bag" class="h-4 w-4"></i>
+                </button>
+                {% elif v.status == 'sold' and current_user.role and current_user.role.name in ('superadmin', 'admin') %}
+                <button type="button" class="icon-btn text-amber-500" title="Batalkan Sold (Admin)"
+                        hx-post="/vouchers/{{ v.id }}/cancel-sold" hx-swap="none"
+                        hx-confirm="Batalkan status SOLD voucher {{ v.username }} dan kembalikan ke AVAILABLE?">
+                  <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
                 </button>
                 {% endif %}
                 <button type="button" class="icon-btn" title="Enable/Disable" hx-post="/vouchers/{{ v.id }}/toggle" hx-swap="none">

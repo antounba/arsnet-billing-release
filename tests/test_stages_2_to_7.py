@@ -185,6 +185,40 @@ def test_stage2_mikrotik_vouchers_and_bindings(client):
     assert "2 voucher berhasil dihapus" in r_bdel.headers["HX-Trigger"]
     assert len(st["hotspot_users"]) == 3
 
+    # Single voucher thermal print, send via WA Fonnte (+ mark sold), and Admin cancel sold
+    with SessionLocal() as db:
+        rem_v = db.scalar(select(HotspotVoucher).order_by(HotspotVoucher.id))
+        assert rem_v is not None
+        rem_vid, rem_uname = rem_v.id, rem_v.username
+    r_vprint = client.get(f"/print/voucher/{rem_vid}/thermal")
+    assert r_vprint.status_code == 200
+    assert rem_uname in r_vprint.text
+
+    r_wa_form = client.get(f"/vouchers/{rem_vid}/send-wa")
+    assert r_wa_form.status_code == 200
+    assert rem_uname in r_wa_form.text
+
+    r_wa_send = client.post(
+        f"/vouchers/{rem_vid}/send-wa",
+        data={"phone": "081234567890", "buyer_name": "Budi", "mark_sold": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_wa_send.status_code == 204
+    with SessionLocal() as db:
+        v_after_wa = db.get(HotspotVoucher, rem_vid)
+        assert v_after_wa is not None and v_after_wa.status == "sold"
+        assert "Budi" in (v_after_wa.sold_to or "")
+
+    r_cancel_sold = client.post(
+        f"/vouchers/{rem_vid}/cancel-sold",
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_cancel_sold.status_code == 204
+    with SessionLocal() as db:
+        v_reverted = db.get(HotspotVoucher, rem_vid)
+        assert v_reverted is not None and v_reverted.status == "available"
+        assert v_reverted.sold_to is None and v_reverted.sold_at is None
+
     # Hotspot Binding: bypass without confirmation MUST fail
     r_bad_b = client.post(
         "/bindings",

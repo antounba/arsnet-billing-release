@@ -171,6 +171,26 @@ def mark_sold(db: Session, voucher: HotspotVoucher, sold_to: str, user: User | N
     return voucher
 
 
+def cancel_sold(db: Session, voucher: HotspotVoucher, user: User | None = None, request: Request | None = None) -> HotspotVoucher:
+    if voucher.status != "sold":
+        raise ServiceError("Voucher ini tidak berstatus SOLD")
+    prev_buyer = voucher.sold_to or "-"
+    voucher.status = "available"
+    voucher.sold_to = None
+    voucher.sold_at = None
+    audit(
+        db,
+        "voucher.cancel_sold",
+        f"Batalkan status SOLD voucher {voucher.username} (pembeli sebelumnya: {prev_buyer})",
+        user=user,
+        request=request,
+        entity_type="voucher",
+        entity_id=voucher.id,
+    )
+    db.commit()
+    return voucher
+
+
 def toggle_disable(db: Session, voucher: HotspotVoucher, user: User | None = None, request: Request | None = None) -> HotspotVoucher:
     voucher.status = "available" if voucher.status == "disabled" else "disabled"
     if voucher.router_id:

@@ -5,6 +5,7 @@ and are NEVER returned to the UI, templates, or logs.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,10 +15,26 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, get_settings
-from app.migrations import run_migrations
 from app.models import User
 from app.services import backup_service
 from app.services.audit_service import audit
+
+
+def _git_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def _run_git(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-c", "safe.directory=*", *args],
+        cwd=str(BASE_DIR),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=_git_env(),
+    )
 
 
 def _read_version_file() -> str:
@@ -29,13 +46,7 @@ def _read_version_file() -> str:
 
 def _local_git_commit() -> str | None:
     try:
-        res = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=str(BASE_DIR),
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
+        res = _run_git(["rev-parse", "--short", "HEAD"], timeout=5)
         if res.returncode == 0:
             return res.stdout.strip()
     except Exception:
@@ -85,7 +96,7 @@ def check_for_updates() -> dict[str, Any]:
         remote_msg = str(commit_info.get("message") or "").splitlines()[0][:120]
         remote_date = str((commit_info.get("committer") or {}).get("date") or "")[:19].replace("T", " ")
         local_sha = base["local_commit"]
-        available = bool(remote_sha and local_sha != "-" and remote_sha != local_sha)
+        available = bool(remote_sha and remote_sha != local_sha)
         return {
             **base,
             "checked": True,
@@ -127,23 +138,11 @@ def apply_update(db: Session, user: User | None = None) -> tuple[bool, str]:
 
     try:
         # Fetch then hard-reset tracked code files (preserves .env, data/*.db, backups/, logs/, .venv/)
-        fetch_res = subprocess.run(
-            ["git", "fetch", "--depth", "1", remote_url, s.update_github_branch],
-            cwd=str(BASE_DIR),
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
+        fetch_res = _run_git(["fetch", "--depth", "1", remote_url, s.update_github_branch], timeout=120)
         if fetch_res.returncode != 0:
             return False, "Gagal mengunduh pembaruan dari server (periksa koneksi internet / konfigurasi branch)."
 
-        reset_res = subprocess.run(
-            ["git", "reset", "--hard", "FETCH_HEAD"],
-            cwd=str(BASE_DIR),
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        reset_res = _run_git(["reset", "--hard", "FETCH_HEAD"], timeout=60)
         if reset_res.returncode != 0:
             return False, "Update gagal saat menerapkan file baru."
 
@@ -156,8 +155,14 @@ def apply_update(db: Session, user: User | None = None) -> tuple[bool, str]:
             timeout=180,
         )
 
-        # 4. Run additive DB migrations
-        run_migrations()
+        # 4. Run additive DB migrations + RBAC seed using the freshly updated code
+        subprocess.run(
+            [sys.executable, "-m", "app.cli", "init-db"],
+            cwd=str(BASE_DIR),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         audit(
             db,
             "system.update",

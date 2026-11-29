@@ -35,61 +35,112 @@
     <div x-show="mobileOpen" x-transition.opacity @click="mobileOpen=false"
          class="fixed inset-0 z-30 bg-slate-900/60 backdrop-blur-sm lg:hidden" x-cloak></div>
 
-    <!-- Sidebar -->
-    <aside class="fixed lg:static inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 transition-all duration-200"
+    <!-- Sidebar (Pro Colorful Adaptive Light/Dark, Zero Ugly Scrollbar) -->
+    <aside class="fixed lg:static inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200/80 bg-gradient-to-b from-white via-slate-50/80 to-indigo-50/40 dark:border-slate-800/90 dark:from-[#0b1222] dark:via-[#0f172a] dark:to-[#111c36] transition-all duration-200 shadow-lg lg:shadow-none"
            :class="[collapsed ? 'lg:w-20' : 'lg:w-64', mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0 w-64']">
-      <div class="flex h-16 items-center gap-3 px-5 border-b border-slate-200 dark:border-slate-800">
-        <img src="/static/images/logo.svg" class="h-9 w-9 shrink-0" alt="logo">
+      <div class="flex h-16 items-center gap-3 px-4 border-b border-slate-200/70 dark:border-slate-800/80 shrink-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-600 p-1.5 shadow-md shadow-indigo-500/25">
+          <img src="/static/images/logo.svg" class="h-7 w-7 brightness-200" alt="logo">
+        </div>
         <div class="overflow-hidden" x-show="!collapsed || mobileOpen">
-          <div class="font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">{{ brand.name }}</div>
-          <div class="text-[11px] text-slate-500 truncate">{{ brand.tagline }}</div>
+          <div class="font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">{{ brand.name }}</div>
+          <div class="text-[11px] font-medium text-indigo-600 dark:text-sky-400 truncate">{{ brand.tagline }}</div>
         </div>
       </div>
 
-      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
-        {% macro nav(href, icon, label, key, perm) -%}
+      <nav class="flex-1 overflow-y-auto no-scrollbar px-2.5 py-2.5 space-y-0.5"
+           x-data="{ gNet: true, gFin: true, gSys: true }">
+        {% macro nav(href, icon, label, key, perm, idle_cls, active_cls) -%}
           {% if not perm or (current_user and current_user.has_permission(perm)) %}
+          {% set is_act = (active_menu == key) %}
           <a href="{{ href }}" title="{{ label }}"
-             class="nav-link {{ 'nav-active' if active_menu == key else '' }}">
-            <i data-lucide="{{ icon }}" class="h-5 w-5 shrink-0"></i>
+             class="nav-link {{ 'nav-active' if is_act else '' }}">
+            <span class="nav-ico {{ active_cls if is_act else idle_cls }}">
+              <i data-lucide="{{ icon }}" class="h-4 w-4"></i>
+            </span>
             <span x-show="!collapsed || mobileOpen" class="truncate">{{ label }}</span>
           </a>
           {% endif %}
         {%- endmacro %}
-        <div class="nav-section" x-show="!collapsed || mobileOpen">Utama</div>
-        {{ nav('/', 'layout-dashboard', 'Dashboard', 'dashboard', 'dashboard.view') }}
+
+        {{ nav('/', 'layout-dashboard', 'Dashboard', 'dashboard', 'dashboard.view',
+               'bg-blue-500/12 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400',
+               'bg-gradient-to-br from-blue-500 to-indigo-600 text-white') }}
 
         {% if current_user and (current_user.has_permission('customers.view') or current_user.has_permission('packages.view') or current_user.has_permission('routers.view') or current_user.has_permission('vouchers.view') or current_user.has_permission('bindings.view')) %}
-        <div class="nav-section" x-show="!collapsed || mobileOpen">Layanan &amp; Jaringan</div>
-        {{ nav('/customers', 'users', 'Pelanggan', 'customers', 'customers.view') }}
-        {{ nav('/bindings', 'wifi', 'Hotspot Binding', 'bindings', 'bindings.view') }}
-        {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view') }}
-        {{ nav('/packages', 'package', 'Paket Internet', 'packages', 'packages.view') }}
-        {{ nav('/routers', 'router', 'Router MikroTik', 'routers', 'routers.view') }}
-        {{ nav('/topology', 'network', 'Topologi & Map', 'topology', 'routers.view') }}
+        <button type="button" x-show="!collapsed || mobileOpen" @click="gNet = !gNet" class="nav-section-btn">
+          <span>Layanan &amp; Jaringan</span>
+          <i data-lucide="chevron-down" class="h-3.5 w-3.5 transition-transform" :class="gNet ? '' : '-rotate-90'"></i>
+        </button>
+        <div x-show="gNet || (collapsed && !mobileOpen)" x-transition class="space-y-0.5">
+          {{ nav('/customers', 'users', 'Pelanggan', 'customers', 'customers.view',
+                 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400',
+                 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white') }}
+          {{ nav('/bindings', 'wifi', 'Hotspot Binding', 'bindings', 'bindings.view',
+                 'bg-cyan-500/12 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-400',
+                 'bg-gradient-to-br from-cyan-500 to-blue-600 text-white') }}
+          {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view',
+                 'bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400',
+                 'bg-gradient-to-br from-amber-500 to-orange-500 text-white') }}
+          {{ nav('/packages', 'package', 'Paket Internet', 'packages', 'packages.view',
+                 'bg-violet-500/12 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400',
+                 'bg-gradient-to-br from-violet-500 to-purple-600 text-white') }}
+          {{ nav('/routers', 'router', 'Router MikroTik', 'routers', 'routers.view',
+                 'bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400',
+                 'bg-gradient-to-br from-sky-500 to-blue-600 text-white') }}
+          {{ nav('/topology', 'network', 'Topologi & Map', 'topology', 'routers.view',
+                 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400',
+                 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white') }}
+        </div>
         {% endif %}
 
         {% if current_user and (current_user.has_permission('invoices.view') or current_user.has_permission('notifications.manage') or current_user.has_permission('settings.manage')) %}
-        <div class="nav-section" x-show="!collapsed || mobileOpen">Keuangan &amp; Otomasi</div>
-        {{ nav('/invoices', 'receipt', 'Invoice & Billing', 'invoices', 'invoices.view') }}
-        {{ nav('/notifications', 'message-square', 'WhatsApp Fonnte', 'notifications', 'notifications.manage') }}
-        {{ nav('/design-studio', 'palette', 'Desain Cetak', 'design_studio', 'notifications.manage') }}
-        {{ nav('/ai-telegram', 'bot', 'Telegram & AI Agent', 'ai_telegram', 'settings.manage') }}
+        <button type="button" x-show="!collapsed || mobileOpen" @click="gFin = !gFin" class="nav-section-btn">
+          <span>Keuangan &amp; Otomasi</span>
+          <i data-lucide="chevron-down" class="h-3.5 w-3.5 transition-transform" :class="gFin ? '' : '-rotate-90'"></i>
+        </button>
+        <div x-show="gFin || (collapsed && !mobileOpen)" x-transition class="space-y-0.5">
+          {{ nav('/invoices', 'receipt', 'Invoice & Billing', 'invoices', 'invoices.view',
+                 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-400',
+                 'bg-gradient-to-br from-teal-500 to-emerald-600 text-white') }}
+          {{ nav('/notifications', 'message-square', 'WhatsApp Fonnte', 'notifications', 'notifications.manage',
+                 'bg-green-500/12 text-green-600 dark:bg-green-500/20 dark:text-green-400',
+                 'bg-gradient-to-br from-green-500 to-emerald-600 text-white') }}
+          {{ nav('/design-studio', 'palette', 'Desain Cetak', 'design_studio', 'notifications.manage',
+                 'bg-pink-500/12 text-pink-600 dark:bg-pink-500/20 dark:text-pink-400',
+                 'bg-gradient-to-br from-pink-500 to-rose-500 text-white') }}
+          {{ nav('/ai-telegram', 'bot', 'Telegram & AI Agent', 'ai_telegram', 'settings.manage',
+                 'bg-sky-500/15 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400',
+                 'bg-gradient-to-br from-sky-400 to-blue-600 text-white') }}
+        </div>
         {% endif %}
 
-        <div class="nav-section" x-show="!collapsed || mobileOpen">Sistem &amp; Akun</div>
-        {{ nav('/settings', 'settings', 'Pengaturan', 'settings', 'settings.manage') }}
-        {{ nav('/backups', 'database-backup', 'Backup & Restore', 'backups', 'backups.manage') }}
-        {{ nav('/audit', 'shield-check', 'Audit Log', 'audit', 'audit.view') }}
-        {{ nav('/profile', 'user-cog', 'Profil & Keamanan', 'profile', None) }}
+        <button type="button" x-show="!collapsed || mobileOpen" @click="gSys = !gSys" class="nav-section-btn">
+          <span>Sistem &amp; Akun</span>
+          <i data-lucide="chevron-down" class="h-3.5 w-3.5 transition-transform" :class="gSys ? '' : '-rotate-90'"></i>
+        </button>
+        <div x-show="gSys || (collapsed && !mobileOpen)" x-transition class="space-y-0.5">
+          {{ nav('/settings', 'settings', 'Pengaturan', 'settings', 'settings.manage',
+                 'bg-orange-500/12 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400',
+                 'bg-gradient-to-br from-orange-500 to-amber-600 text-white') }}
+          {{ nav('/backups', 'database-backup', 'Backup & Restore', 'backups', 'backups.manage',
+                 'bg-rose-500/12 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400',
+                 'bg-gradient-to-br from-rose-500 to-pink-600 text-white') }}
+          {{ nav('/audit', 'shield-check', 'Audit Log', 'audit', 'audit.view',
+                 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400',
+                 'bg-gradient-to-br from-emerald-500 to-green-600 text-white') }}
+          {{ nav('/profile', 'user-cog', 'Profil & Keamanan', 'profile', None,
+                 'bg-purple-500/12 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400',
+                 'bg-gradient-to-br from-purple-500 to-indigo-600 text-white') }}
+        </div>
       </nav>
 
-      <div class="border-t border-slate-200 dark:border-slate-800 p-3">
+      <div class="border-t border-slate-200/70 dark:border-slate-800/80 p-2.5 shrink-0">
         <form method="post" action="/logout">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="nav-link w-full text-rose-500 hover:!bg-rose-500/10" title="Keluar">
-            <i data-lucide="log-out" class="h-5 w-5 shrink-0"></i>
-            <span x-show="!collapsed || mobileOpen">Keluar</span>
+          <button class="nav-link w-full text-rose-600 dark:text-rose-400 hover:!bg-rose-500/10" title="Keluar">
+            <span class="nav-ico bg-rose-500/12 text-rose-500"><i data-lucide="log-out" class="h-4 w-4"></i></span>
+            <span x-show="!collapsed || mobileOpen" class="font-semibold">Keluar</span>
           </button>
         </form>
       </div>

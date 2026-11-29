@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from decimal import Decimal
 from typing import Any
 
@@ -431,3 +433,82 @@ def _handle_admin_command(db: Session, tg_user: TelegramUser, user: User | None,
     if entry.status == "pending_approval":
         return f"{entry.result_text}\nKetik /approve {entry.id} untuk menyetujui atau /reject {entry.id} untuk menolak.", None
     return entry.result_text or "Selesai.", ADMIN_MENU_MARKUP
+
+
+# --------------------------------------------------------------------------- Background Long-Polling (works on localhost & STB!)
+_poll_thread: threading.Thread | None = None
+_poll_stop = threading.Event()
+
+
+def _polling_loop() -> None:
+    from app.database import session_scope
+
+    offset = 0
+    webhook_cleared_for: str = ""
+    while not _poll_stop.is_set():
+        try:
+            with session_scope() as db:
+                token = get_bot_token(db)
+                mode = settings_service.get_setting(db, "telegram_mode", "polling").strip().lower()
+                wh_url = settings_service.get_setting(db, "telegram_webhook_url", "").strip()
+            # Only poll when token exists and mode is polling (or no public HTTPS webhook configured)
+            if not token or (mode == "webhook" and wh_url.startswith("https://")):
+                _poll_stop.wait(4.0)
+                continue
+
+            if webhook_cleared_for != token:
+                try:
+                    httpx.post(f"https://api.telegram.org/bot{token}/deleteWebhook", json={"drop_pending_updates": False}, timeout=10)
+                except Exception:
+                    pass
+                webhook_cleared_for = token
+
+            resp = httpx.get(
+                f"https://api.telegram.org/bot{token}/getUpdates",
+                params={"offset": offset, "timeout": 15, "allowed_updates": '["message","callback_query"]'},
+                timeout=22,
+            )
+            if resp.status_code != 200:
+                _poll_stop.wait(5.0)
+                continue
+            data = resp.json()
+            if not data.get("ok"):
+                _poll_stop.wait(5.0)
+                continue
+            for upd in data.get("result") or []:
+                uid = int(upd.get("update_id") or 0)
+                if uid >= offset:
+                    offset = uid + 1
+                try:
+                    with session_scope() as db:
+                        res = handle_telegram_update(db, upd)
+                        if res.get("chat_id") and res.get("reply"):
+                            send_telegram_message_sync(
+                                res["chat_id"],
+                                res["reply"],
+                                reply_markup=res.get("reply_markup"),
+                                db=db,
+                            )
+                except Exception as exc:
+                    log.warning("Telegram polling update error: %s", exc)
+        except Exception as exc:
+            log.debug("Telegram polling loop sleep after error: %s", exc)
+            _poll_stop.wait(5.0)
+
+
+def start_telegram_polling() -> None:
+    global _poll_thread
+    if get_settings().is_testing:
+        return
+    if _poll_thread is not None and _poll_thread.is_alive():
+        return
+    _poll_stop.clear()
+    _poll_thread = threading.Thread(target=_polling_loop, name="telegram-polling", daemon=True)
+    _poll_thread.start()
+    log.info("Telegram Bot long-polling thread started")
+
+
+def stop_telegram_polling() -> None:
+    global _poll_thread
+    _poll_stop.set()
+    _poll_thread = None

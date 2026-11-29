@@ -32,6 +32,7 @@ from app.routers import (
     topology,
     vouchers,
 )
+from app.integrations.telegram.bot import start_telegram_polling, stop_telegram_polling
 from app.tasks.scheduler import start_scheduler, stop_scheduler
 from app.templating import is_htmx, render
 from app.utils.htmx import toast_response
@@ -49,8 +50,10 @@ async def lifespan(app: FastAPI):
     setup_logging()
     init_db()
     start_scheduler()
+    start_telegram_polling()
     log.info("%s started (env=%s)", settings.app_name, settings.app_env)
     yield
+    stop_telegram_polling()
     stop_scheduler()
     log.info("%s stopped", settings.app_name)
 

@@ -39,6 +39,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "admin_alert_phone": "",
     "topology_alert_enabled": "true",
     # Telegram Bot (token & webhook secret stored encrypted with is_secret=True)
+    "telegram_mode": "polling",
     "telegram_webhook_url": "",
     "telegram_admin_chat_id": "",
     # WhatsApp Message Templates

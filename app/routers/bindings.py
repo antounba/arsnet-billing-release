@@ -86,6 +86,7 @@ def list_page(
         "routers_map": routers_map,
         "packages_map": packages_map,
         "duplicate_macs": binding_service.detect_duplicate_macs(db),
+        "duplicate_mac_details": binding_service.duplicate_mac_details(db, routers_map),
     }
     if is_htmx(request) and request.headers.get("HX-Target") == "binding-table":
         return render(request, "bindings/_table.html", ctx)
@@ -241,6 +242,28 @@ def convert_to_customer(
         events=["bindingsChanged"],
         close_modal=False,
         redirect=f"/customers/{c.id}",
+    )
+
+
+@router.post("/{binding_id}/to-map")
+def send_to_map(
+    request: Request,
+    binding_id: int,
+    user: User = Depends(require_permission("bindings.manage")),
+    db: Session = Depends(get_db),
+):
+    from app.services import topology_service
+
+    b = _get(db, binding_id)
+    try:
+        dev, created = topology_service.add_from_binding(db, b, user=user)
+    except ServiceError as exc:
+        return toast_response(exc.message, "warning", close_modal=False)
+    verb = "ditambahkan ke" if created else "diperbarui di"
+    return toast_response(
+        f"{dev.name} ({dev.ip_address}) {verb} Topologi Map · Status: {dev.status.upper()}",
+        "success" if dev.status == "online" else "warning",
+        close_modal=False,
     )
 
 

@@ -123,6 +123,11 @@ def _m0006_user_pin(engine: Engine) -> None:
     _add_column_if_missing(engine, "users", "pin_hash", "VARCHAR(255)")
 
 
+def _m0007_network_topology(engine: Engine) -> None:
+    # network_devices table is created automatically by Base.metadata.create_all()
+    return None
+
+
 # (version, description, function). Append new migrations at the end. Never edit old ones.
 MIGRATIONS: list[tuple[str, str, Callable[[Engine], None]]] = [
     ("0001_initial", "Skema awal ARS NET Smart Billing", _m0001_initial),
@@ -131,6 +136,7 @@ MIGRATIONS: list[tuple[str, str, Callable[[Engine], None]]] = [
     ("0004_router_is_default", "Kolom is_default pada routers", _m0004_router_is_default),
     ("0005_binding_simple_queue", "Kolom Simple Queue (download/upload) pada hotspot_bindings", _m0005_binding_simple_queue),
     ("0006_user_pin", "Kolom pin_hash untuk login PIN pada users", _m0006_user_pin),
+    ("0007_network_topology", "Tabel network_devices untuk Topologi Map & Monitoring Alat", _m0007_network_topology),
 ]
 
 

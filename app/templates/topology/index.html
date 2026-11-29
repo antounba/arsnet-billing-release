@@ -1,0 +1,104 @@
+{% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
+{% block title %}Topologi &amp; Map Alat{% endblock %}
+{% block content %}
+<div class="space-y-5" x-data="{ viewMode: 'petak', zoom: 1, showAlertCfg: false }">
+  <!-- Header -->
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Topologi &amp; Map Alat</h1>
+        {{ page_tip('Pantau alat jaringan per petak/sektor (Router Core, Radio Pemancar, Switch/OLT/AP, dan Router Rumah). Garis hijau solid = ONLINE, garis merah putus-putus = OFFLINE. Gunakan filter Kategori untuk membedakan Infrastruktur vs Router Rumah, atau pilih beberapa alat di mode Tabel untuk hapus massal / Bersihkan.', 'Tips Topologi & Map') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Diagram per petak responsif (Router Core, Radio Pemancar &amp; Router Rumah)</p>
+    </div>
+    <div class="flex flex-wrap gap-1.5 sm:gap-2">
+      <button class="btn btn-ghost" hx-post="/topology/scan" hx-include="#topo-filter-form" hx-swap="none" hx-indicator="#global-loader" title="Ping alat sesuai filter aktif">
+        <i data-lucide="radar" class="h-4 w-4"></i>Scan
+      </button>
+      <button class="btn btn-ghost text-rose-500" hx-post="/topology/alert-offline" hx-swap="none" hx-indicator="#global-loader" title="Kirim daftar alat offline ke WA Admin & Telegram">
+        <i data-lucide="bell-ring" class="h-4 w-4"></i>Alert WA
+      </button>
+      {% if current_user.has_permission('routers.manage') %}
+      <button type="button" @click="showAlertCfg = !showAlertCfg" class="btn btn-ghost" title="Atur Nomor WA Admin">
+        <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>No. Admin
+      </button>
+      <button class="btn btn-ghost text-rose-500" hx-post="/topology/clear" hx-include="#topo-filter-form" hx-swap="none" hx-indicator="#global-loader"
+              hx-confirm="Bersihkan semua alat di Topologi Map (sesuai filter router yang dipilih)?">
+        <i data-lucide="eraser" class="h-4 w-4"></i>Bersihkan
+      </button>
+      <button class="btn btn-primary" hx-get="/topology/new" hx-target="#modal-content" hx-indicator="#global-loader">
+        <i data-lucide="plus" class="h-4 w-4"></i>Tambah
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Collapsible Admin Alert Phone Setting -->
+  {% if current_user.has_permission('routers.manage') %}
+  <div x-show="showAlertCfg" x-cloak x-transition class="card">
+    <form hx-post="/topology/alert-settings" hx-swap="none" hx-indicator="#global-loader" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="flex-1">
+        <label class="label">Nomor WhatsApp Admin (Penerima Alert Alat Offline)</label>
+        <input type="text" name="admin_alert_phone" value="{{ admin_alert_phone }}" class="input font-mono" placeholder="Contoh: 081234567890">
+      </div>
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer pb-2">
+        <input type="checkbox" name="topology_alert_enabled" value="true" class="rounded" {{ 'checked' if topology_alert_enabled }}>
+        <span>Auto-Alert saat Offline</span>
+      </label>
+      <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Filter + Import + View Switcher -->
+  <div class="card !p-3.5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <form id="topo-filter-form" class="flex flex-wrap items-center gap-2" hx-get="/topology" hx-target="#topology-board" hx-trigger="change, submit" hx-push-url="true">
+      <select name="router_id" class="select !w-auto min-w-[130px]">
+        <option value="">Semua Router</option>
+        {% for r in routers %}<option value="{{ r.id }}" {{ 'selected' if filters.router_id|string == r.id|string }}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <select name="category" class="select !w-auto min-w-[140px]">
+        <option value="">Semua Kategori</option>
+        <option value="infra" {{ 'selected' if filters.category == 'infra' }}>Router &amp; Radio Pemancar</option>
+        <option value="client" {{ 'selected' if filters.category == 'client' }}>Router Rumah / ONU</option>
+      </select>
+      <select name="status" class="select !w-auto min-w-[115px]">
+        <option value="">Semua Status</option>
+        <option value="online" {{ 'selected' if filters.status == 'online' }}>Online</option>
+        <option value="offline" {{ 'selected' if filters.status == 'offline' }}>Offline</option>
+        <option value="unknown" {{ 'selected' if filters.status == 'unknown' }}>Belum Dicek</option>
+      </select>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {% if current_user.has_permission('routers.manage') and routers %}
+      <form hx-post="/topology/import" hx-swap="none" hx-indicator="#global-loader" class="flex items-center gap-1.5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <select name="router_id" class="select !w-auto max-w-[135px]" required>
+          {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-ghost btn-sm" title="Tarik alat dari MikroTik Neighbor & IP Binding">
+          <i data-lucide="download-cloud" class="h-3.5 w-3.5"></i>Tarik
+        </button>
+      </form>
+      {% endif %}
+
+      <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+        <button type="button" @click="viewMode='petak'" :class="viewMode==='petak' ? 'bg-white dark:bg-slate-900 text-primary shadow-sm' : 'text-slate-500'"
+                class="rounded-lg px-2.5 py-1 text-xs font-semibold transition">Per Petak</button>
+        <button type="button" @click="viewMode='diagram'" :class="viewMode==='diagram' ? 'bg-white dark:bg-slate-900 text-primary shadow-sm' : 'text-slate-500'"
+                class="rounded-lg px-2.5 py-1 text-xs font-semibold transition">Pohon SVG</button>
+        <button type="button" @click="viewMode='table'" :class="viewMode==='table' ? 'bg-white dark:bg-slate-900 text-primary shadow-sm' : 'text-slate-500'"
+                class="rounded-lg px-2.5 py-1 text-xs font-semibold transition">Tabel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Board (Stats + Per-Petak Diagram + SVG + Table) -->
+  <div id="topology-board" hx-get="/topology" hx-include="#topo-filter-form" hx-trigger="topologyChanged from:body" hx-swap="innerHTML">
+    {% include "topology/_map.html" %}
+  </div>
+</div>
+{% endblock %}

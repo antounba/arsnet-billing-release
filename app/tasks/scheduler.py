@@ -68,6 +68,17 @@ def _job_daily_backup() -> None:
         log.info("Daily backup: %s", res["filename"])
 
 
+def _job_topology_monitor() -> None:
+    from app.services import settings_service, topology_service
+
+    with session_scope() as db:
+        if not settings_service.get_bool_setting(db, "topology_alert_enabled", True):
+            return
+        res = topology_service.scan_all_devices(db, notify_admin=True)
+        if res["total"]:
+            log.info("Topology monitor: %s online, %s offline (alert=%s)", res["online"], res["offline"], res["alert_sent"])
+
+
 def start_scheduler() -> None:
     global _scheduler
     s = get_settings()
@@ -79,10 +90,11 @@ def start_scheduler() -> None:
     sched.add_job(_job_reminders, "cron", minute=5, id="due_reminders", replace_existing=True)
     sched.add_job(_job_notification_queue, "interval", minutes=1, id="notification_queue", replace_existing=True)
     sched.add_job(_job_router_queue, "interval", minutes=2, id="router_queue", replace_existing=True)
+    sched.add_job(_job_topology_monitor, "interval", minutes=5, id="topology_monitor", replace_existing=True)
     sched.add_job(_job_daily_backup, "cron", hour=2, minute=30, id="daily_backup", replace_existing=True)
     sched.start()
     _scheduler = sched
-    log.info("APScheduler started with 6 background jobs")
+    log.info("APScheduler started with 7 background jobs")
 
 
 def stop_scheduler() -> None:

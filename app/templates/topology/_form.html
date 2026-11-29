@@ -1,0 +1,74 @@
+{% from "partials/_macros.html" import modal_header %}
+{% set is_edit = device is not none %}
+{{ modal_header('Edit Alat Topologi' if is_edit else 'Tambah Alat ke Topologi', 'Hubungkan ke Parent agar garis diagram terbentuk otomatis') }}
+
+<form hx-post="{{ '/topology/' ~ device.id ~ '/edit' if is_edit else '/topology' }}" hx-swap="none" hx-indicator="#global-loader" class="p-5 sm:p-6 space-y-4 text-sm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <div class="grid gap-3.5 sm:grid-cols-2">
+    <div>
+      <label class="label">Nama Alat *</label>
+      <input type="text" name="name" value="{{ device.name if is_edit else '' }}" class="input" placeholder="Contoh: AP Sektor RT 02" required>
+    </div>
+    <div>
+      <label class="label">Tipe Alat</label>
+      <select name="device_type" class="select">
+        {% for k, lbl in device_types.items() %}
+        <option value="{{ k }}" {{ 'selected' if (device.device_type if is_edit else 'ap') == k }}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label">IP Address (untuk Ping) *</label>
+      <input type="text" name="ip_address" value="{{ device.ip_address if is_edit else '' }}" class="input font-mono" placeholder="192.168.88.10" required>
+    </div>
+    <div>
+      <label class="label">MAC Address (Opsional)</label>
+      <input type="text" name="mac_address" value="{{ device.mac_address or '' if is_edit else '' }}" class="input font-mono" placeholder="AA:BB:CC:DD:EE:FF">
+    </div>
+    <div>
+      <label class="label">Router MikroTik (Sumber Ping)</label>
+      <select name="router_id" class="select">
+        <option value="">-- Tanpa Router (TCP lokal) --</option>
+        {% for r in routers %}
+        <option value="{{ r.id }}" {{ 'selected' if (device.router_id if is_edit else default_router_id)|string == r.id|string }}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label">Parent / Uplink di Diagram</label>
+      <select name="parent_id" class="select">
+        <option value="">-- Root (Paling Atas) --</option>
+        {% for p in parents %}
+        <option value="{{ p.id }}" {{ 'selected' if is_edit and device.parent_id == p.id }}>{{ p.name }} ({{ p.ip_address }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="sm:col-span-2">
+      <label class="label">Lokasi / Keterangan Area</label>
+      <input type="text" name="location" value="{{ device.location or '' if is_edit else '' }}" class="input" placeholder="Contoh: Tower Utara / Tiang RT 03">
+    </div>
+  </div>
+
+  <label class="inline-flex items-center gap-2 cursor-pointer">
+    <input type="checkbox" name="alert_enabled" value="true" class="rounded" {{ 'checked' if (device.alert_enabled if is_edit else True) }}>
+    <span>Kirim alert WA/Telegram ke Admin jika alat ini OFFLINE</span>
+  </label>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+    {% if is_edit %}
+    <button type="button" class="btn btn-danger btn-sm"
+            hx-post="/topology/{{ device.id }}/delete" hx-swap="none"
+            hx-confirm="Hapus alat {{ device.name }} dari Topologi Map?"
+            onclick="setTimeout(() => window.__layout.closeModal(), 150)">
+      <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Hapus Alat
+    </button>
+    {% else %}
+    <div></div>
+    {% endif %}
+    <div class="flex gap-2">
+      <button type="button" class="btn btn-ghost" onclick="window.__layout.closeModal()">Batal</button>
+      <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan</button>
+    </div>
+  </div>
+</form>

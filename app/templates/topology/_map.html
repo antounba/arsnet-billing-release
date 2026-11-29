@@ -1,0 +1,295 @@
+<!-- Stats Strip -->
+<div class="space-y-5">
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-primary/15 text-primary !h-10 !w-10 shrink-0"><i data-lucide="network" class="h-5 w-5"></i></div>
+      <div><div class="text-[11px] text-slate-500">Total Alat</div><div class="text-lg font-bold">{{ stats.total }}</div></div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-emerald-500/15 text-emerald-500 !h-10 !w-10 shrink-0"><i data-lucide="wifi" class="h-5 w-5"></i></div>
+      <div><div class="text-[11px] text-slate-500">Online</div><div class="text-lg font-bold text-emerald-500">{{ stats.online }}</div></div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-rose-500/15 text-rose-500 !h-10 !w-10 shrink-0"><i data-lucide="wifi-off" class="h-5 w-5"></i></div>
+      <div><div class="text-[11px] text-slate-500">Offline</div><div class="text-lg font-bold text-rose-500">{{ stats.offline }}</div></div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-slate-500/15 text-slate-400 !h-10 !w-10 shrink-0"><i data-lucide="help-circle" class="h-5 w-5"></i></div>
+      <div><div class="text-[11px] text-slate-500">Belum Dicek</div><div class="text-lg font-bold">{{ stats.unknown }}</div></div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: PER-PETAK RESPONSIVE DIAGRAM (DEFAULT - TIDAK PENUH DI HP/PC) -->
+  <div x-show="viewMode === 'petak'" class="space-y-4">
+    <!-- Legend -->
+    <div class="flex flex-wrap items-center gap-3 text-xs px-1">
+      <span class="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+        <span class="inline-block h-0.5 w-5 bg-emerald-500"></span>Online (Hijau Solid)
+      </span>
+      <span class="inline-flex items-center gap-1.5 font-medium text-rose-600 dark:text-rose-400">
+        <span class="inline-block h-0.5 w-5 border-t-2 border-dashed border-rose-500"></span>Offline (Merah Putus-putus)
+      </span>
+      <span class="badge badge-purple">Infrastruktur (Router/Radio)</span>
+      <span class="badge badge-blue">Router Rumah / ONU</span>
+    </div>
+
+    {% if zones %}
+    <div class="grid gap-5 lg:grid-cols-2">
+      {% for z in zones %}
+      {% set p = z.parent %}
+      <div class="card !p-4 space-y-3 border-2 {{ 'border-emerald-500/30' if (p and p.status == 'online') else ('border-dashed border-rose-500/50' if (p and p.status == 'offline') else 'border-slate-200 dark:border-slate-800') }}">
+        <!-- Petak Header (Parent Node: Router Core / Radio Pemancar) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 {{ 'bg-emerald-500/10' if (p and p.status == 'online') else ('bg-rose-500/10' if (p and p.status == 'offline') else 'bg-slate-100 dark:bg-slate-800/70') }}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {{ 'bg-emerald-500 text-white' if (p and p.status == 'online') else ('bg-rose-500 text-white' if (p and p.status == 'offline') else 'bg-slate-500 text-white') }}">
+              <i data-lucide="{{ 'router' if (p and p.device_type == 'router') else ('radio-tower' if (p and p.device_type == 'radio') else 'network') }}" class="h-4 w-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-sm text-slate-900 dark:text-white truncate">{{ p.name if p else 'Alat Mandiri' }}</span>
+                <span class="badge badge-purple !text-[10px]">{{ z.parent_type_label }}</span>
+              </div>
+              <div class="font-mono text-[11px] text-slate-500">
+                {% if p %}{{ p.ip_address }}{% if p.location %} · {{ p.location }}{% endif %}{% if p.status == 'online' and p.latency_ms %} · <b class="text-emerald-600 dark:text-emerald-400">{{ p.latency_ms }} ms</b>{% endif %}{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <span class="badge badge-green !text-[10px]">{{ z.online_count }} ON</span>
+            {% if z.offline_count %}<span class="badge badge-red !text-[10px]">{{ z.offline_count }} OFF</span>{% endif %}
+            {% if p %}
+            <button class="icon-btn !h-7 !w-7 text-sky-500" title="Ping" hx-post="/topology/{{ p.id }}/ping" hx-swap="none" hx-indicator="#global-loader">
+              <i data-lucide="radar" class="h-3.5 w-3.5"></i>
+            </button>
+            {% if current_user.has_permission('routers.manage') %}
+            <button class="icon-btn !h-7 !w-7" title="Edit" hx-get="/topology/{{ p.id }}/edit" hx-target="#modal-content">
+              <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+            </button>
+            {% endif %}
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Connector Trunk + Child Nodes Grid -->
+        {% if z.children %}
+        <div class="relative pl-4 sm:pl-5 border-l-2 {{ 'border-rose-500 border-dashed' if (p and p.status == 'offline') else ('border-emerald-500' if (p and p.status == 'online') else 'border-slate-300 dark:border-slate-700') }} space-y-2">
+          <div class="grid gap-2.5 sm:grid-cols-2">
+            {% for c in z.children %}
+            {% set is_off = (c.status == 'offline') or (p and p.status == 'offline') %}
+            {% set is_on = (c.status == 'online') and (not p or p.status == 'online') %}
+            <div class="relative rounded-xl border-2 p-2.5 transition bg-white dark:bg-slate-900/90 {{ 'border-emerald-500/70' if is_on else ('border-dashed border-rose-500 bg-rose-500/5' if is_off else 'border-slate-200 dark:border-slate-700') }}">
+              <!-- Horizontal branch tick -->
+              <span class="hidden sm:block absolute -left-5 top-5 w-4 border-t-2 {{ 'border-emerald-500' if is_on else ('border-dashed border-rose-500' if is_off else 'border-slate-400') }}"></span>
+
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="h-2 w-2 rounded-full shrink-0 {{ 'bg-emerald-500' if c.status == 'online' else ('bg-rose-500 animate-pulse' if c.status == 'offline' else 'bg-slate-400') }}"></span>
+                    <span class="font-semibold text-xs text-slate-900 dark:text-white truncate">{{ c.name }}</span>
+                  </div>
+                  <div class="mt-0.5 font-mono text-[11px] text-slate-500">{{ c.ip_address }}</div>
+                  <div class="mt-1 flex flex-wrap items-center gap-1">
+                    <span class="badge {{ 'badge-purple' if c.device_type in infra_types else 'badge-blue' }} !text-[10px]">
+                      {{ 'RADIO' if c.device_type == 'radio' else ('R.RUMAH' if c.device_type in ('router_rumah','cpe') else c.device_type|upper) }}
+                    </span>
+                    {% if c.status == 'online' %}
+                    <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">{{ c.latency_ms or 1 }} ms</span>
+                    {% elif c.status == 'offline' %}
+                    <span class="text-[10px] font-bold text-rose-500">OFFLINE</span>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="flex shrink-0 gap-0.5">
+                  <button class="icon-btn !h-7 !w-7 text-sky-500" title="Ping" hx-post="/topology/{{ c.id }}/ping" hx-swap="none" hx-indicator="#global-loader">
+                    <i data-lucide="radar" class="h-3.5 w-3.5"></i>
+                  </button>
+                  {% if current_user.has_permission('routers.manage') %}
+                  <button class="icon-btn !h-7 !w-7" title="Edit / Hapus" hx-get="/topology/{{ c.id }}/edit" hx-target="#modal-content">
+                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                  </button>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <div class="text-xs text-slate-500 italic px-2">Belum ada alat terhubung di bawah node ini.</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card py-12 text-center text-sm text-slate-500">
+      Belum ada alat di peta topologi. Klik <b>Tarik</b> dari MikroTik, kirim dari menu <b>Hotspot Binding</b>, atau klik <b>Tambah</b>.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- VIEW 2: RUIJIE-STYLE SVG TREE DIAGRAM -->
+  <div x-show="viewMode === 'diagram'" x-cloak class="card !p-0 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+          <span class="inline-block h-0.5 w-5 bg-emerald-500"></span>Online (Hijau Solid)
+        </span>
+        <span class="inline-flex items-center gap-1.5 font-medium text-rose-600 dark:text-rose-400">
+          <span class="inline-block h-0.5 w-5 border-t-2 border-dashed border-rose-500"></span>Offline (Merah Putus-putus)
+        </span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" @click="zoom = Math.max(0.6, +(zoom - 0.15).toFixed(2))" class="btn btn-ghost btn-sm !px-2">−</button>
+        <span class="text-xs font-mono w-12 text-center" x-text="Math.round(zoom * 100) + '%'"></span>
+        <button type="button" @click="zoom = Math.min(1.5, +(zoom + 0.15).toFixed(2))" class="btn btn-ghost btn-sm !px-2">+</button>
+      </div>
+    </div>
+
+    {% if layout.nodes %}
+    <div class="overflow-x-auto bg-slate-50/70 dark:bg-slate-950/60 p-3" style="background-image: radial-gradient(rgb(148 163 184 / .22) 1px, transparent 1px); background-size: 18px 18px;">
+      <div :style="{ transform: 'scale(' + zoom + ')', transformOrigin: 'top left', width: '{{ layout.width }}px', height: '{{ layout.height }}px' }">
+        <svg width="{{ layout.width }}" height="{{ layout.height }}" viewBox="0 0 {{ layout.width }} {{ layout.height }}" class="block select-none">
+          {% for e in layout.edges %}
+          {% if e.status == 'online' %}
+          <path d="{{ e.path }}" fill="none" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" />
+          {% elif e.status == 'offline' %}
+          <path d="{{ e.path }}" fill="none" stroke="#F43F5E" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" />
+          {% else %}
+          <path d="{{ e.path }}" fill="none" stroke="#64748B" stroke-width="2" stroke-opacity="0.55" />
+          {% endif %}
+          {% endfor %}
+
+          {% for n in layout.nodes %}
+          {% set border_col = '#10B981' if n.status == 'online' else ('#F43F5E' if n.status == 'offline' else '#64748B') %}
+          {% set bg_tint = 'rgba(16,185,129,0.10)' if n.status == 'online' else ('rgba(244,63,94,0.12)' if n.status == 'offline' else 'rgba(100,116,139,0.10)') %}
+          <g transform="translate({{ n.x }}, {{ n.y }})" class="cursor-pointer"
+             {% if current_user.has_permission('routers.manage') %}
+             hx-get="/topology/{{ n.id }}/edit" hx-target="#modal-content" hx-indicator="#global-loader"
+             {% endif %}>
+            <rect width="{{ n.w }}" height="{{ n.h }}" rx="12" fill="currentColor" class="text-white dark:text-slate-900"
+                  stroke="{{ border_col }}" stroke-width="2" {% if n.status == 'offline' %}stroke-dasharray="5 3"{% endif %} />
+            <rect x="1" y="1" width="{{ n.w - 2 }}" height="22" rx="11" fill="{{ bg_tint }}" />
+            <circle cx="14" cy="12" r="4.5" fill="{{ border_col }}" />
+            <text x="24" y="15.5" font-size="9.5" font-weight="700" fill="{{ border_col }}">{{ 'R.RUMAH' if n.device_type in ('router_rumah','cpe') else n.device_type|upper }}</text>
+            <text x="{{ n.w - 10 }}" y="15.5" font-size="9.5" font-weight="600" text-anchor="end" fill="{{ border_col }}">
+              {% if n.status == 'online' %}{{ (n.latency_ms or 1) }} ms{% elif n.status == 'offline' %}OFFLINE{% else %}IDLE{% endif %}
+            </text>
+            <text x="12" y="42" font-size="12" font-weight="700" fill="currentColor" class="text-slate-900 dark:text-white">{{ n.name[:21] }}</text>
+            <text x="12" y="58" font-size="10.5" font-family="monospace" fill="#64748B">{{ n.ip_address }}</text>
+            {% if n.location %}<text x="{{ n.w - 10 }}" y="68" font-size="9" text-anchor="end" fill="#94A3B8">{{ n.location[:16] }}</text>{% endif %}
+          </g>
+          {% endfor %}
+        </svg>
+      </div>
+    </div>
+    {% else %}
+    <div class="py-12 text-center text-sm text-slate-500">Belum ada alat di peta topologi.</div>
+    {% endif %}
+  </div>
+
+  <!-- VIEW 3: TABLE VIEW WITH BULK DELETE CHECKBOXES -->
+  <div x-show="viewMode === 'table'" x-cloak class="card !p-0 overflow-hidden">
+    <form id="topo-bulk-form"
+          x-data="{
+            selected: [],
+            allIds: [{% for d in devices %}'{{ d.id }}'{% if not loop.last %},{% endif %}{% endfor %}],
+            toggleAll(checked) { this.selected = checked ? [...this.allIds] : []; }
+          }">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      {% if current_user.has_permission('routers.manage') %}
+      <div x-show="selected.length > 0" x-cloak
+           class="flex items-center justify-between gap-3 border-b border-slate-200 bg-rose-500/10 px-4 py-2.5 text-sm dark:border-slate-800">
+        <div class="font-medium text-rose-600 dark:text-rose-400">
+          <span x-text="selected.length"></span> alat dipilih
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn btn-ghost btn-sm" @click="selected = []">Batal</button>
+          <button type="button" class="btn btn-danger btn-sm"
+                  hx-post="/topology/bulk-delete" hx-include="#topo-bulk-form" hx-swap="none" hx-indicator="#global-loader"
+                  hx-confirm="Hapus semua alat yang dicentang dari Topologi Map?">
+            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Hapus Terpilih
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr>
+              {% if current_user.has_permission('routers.manage') %}
+              <th class="w-10">
+                <input type="checkbox" class="rounded cursor-pointer"
+                       :checked="allIds.length > 0 && selected.length === allIds.length"
+                       @change="toggleAll($event.target.checked)" title="Pilih semua">
+              </th>
+              {% endif %}
+              <th>Alat &amp; Kategori</th>
+              <th>IP / MAC</th>
+              <th>Parent / Router</th>
+              <th>Status &amp; Ping</th>
+              <th>Terakhir Online</th>
+              <th class="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in devices %}
+            <tr>
+              {% if current_user.has_permission('routers.manage') %}
+              <td><input type="checkbox" name="device_ids" value="{{ d.id }}" x-model="selected" class="rounded cursor-pointer"></td>
+              {% endif %}
+              <td>
+                <div class="font-semibold text-slate-900 dark:text-white">{{ d.name }}</div>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-500">
+                  <span class="badge {{ 'badge-purple' if d.device_type in infra_types else 'badge-blue' }} !text-[10px]">
+                    {{ device_types.get(d.device_type, d.device_type) }}
+                  </span>
+                  {% if d.location %}<span>· {{ d.location }}</span>{% endif %}
+                </div>
+              </td>
+              <td class="font-mono text-xs whitespace-nowrap">
+                <div>{{ d.ip_address }}</div>
+                {% if d.mac_address %}<div class="text-slate-500">{{ d.mac_address }}</div>{% endif %}
+              </td>
+              <td class="text-xs">
+                <div>Parent: <b>{{ all_devices_map[d.parent_id].name if d.parent_id in all_devices_map else 'Root' }}</b></div>
+                <div class="text-slate-500">{{ routers_map[d.router_id].name if d.router_id in routers_map else '-' }}</div>
+              </td>
+              <td class="whitespace-nowrap">
+                {% if d.status == 'online' %}
+                <span class="badge badge-green"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>ONLINE{% if d.latency_ms %} ({{ d.latency_ms }}ms){% endif %}</span>
+                {% elif d.status == 'offline' %}
+                <span class="badge badge-red"><span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>OFFLINE</span>
+                {% else %}
+                <span class="badge badge-gray">BELUM DICEK</span>
+                {% endif %}
+              </td>
+              <td class="text-xs text-slate-500 whitespace-nowrap">{{ d.last_seen_at|datetime }}</td>
+              <td>
+                <div class="flex justify-end gap-1">
+                  <button type="button" class="icon-btn text-sky-500" title="Ping Sekarang" hx-post="/topology/{{ d.id }}/ping" hx-swap="none" hx-indicator="#global-loader">
+                    <i data-lucide="radar" class="h-4 w-4"></i>
+                  </button>
+                  {% if current_user.has_permission('routers.manage') %}
+                  <button type="button" class="icon-btn" title="Edit" hx-get="/topology/{{ d.id }}/edit" hx-target="#modal-content">
+                    <i data-lucide="pencil" class="h-4 w-4"></i>
+                  </button>
+                  <button type="button" class="icon-btn text-rose-500" title="Hapus" hx-post="/topology/{{ d.id }}/delete" hx-swap="none"
+                          hx-confirm="Hapus alat {{ d.name }} dari peta topologi?">
+                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                  </button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center py-8 text-slate-500">Belum ada alat jaringan terdaftar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+  </div>
+</div>

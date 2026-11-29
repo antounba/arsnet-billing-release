@@ -89,6 +89,11 @@ def receipt_thermal(
                 "show_qr": cfg.get("receipt_show_qr", "true") == "true",
                 "show_address": cfg.get("receipt_show_address", "true") == "true",
                 "show_phone": cfg.get("receipt_show_phone", "true") == "true",
+                "header_align": cfg.get("receipt_header_align", "center"),
+                "qr_pos": cfg.get("receipt_qr_pos", "bottom_center"),
+                "pad_top": int(cfg.get("receipt_padding_top") or 4),
+                "font_scale": int(cfg.get("receipt_font_scale") or 100),
+                "qr_size": int(cfg.get("receipt_qr_size") or 100),
             },
         },
     )
@@ -154,6 +159,13 @@ def _voucher_design_ctx(db: Session, vouchers: list[HotspotVoucher], width: int 
             "show_price": cfg.get("voucher_show_price", "true") == "true",
             "show_duration": cfg.get("voucher_show_duration", "true") == "true",
             "show_quota": cfg.get("voucher_show_quota", "true") == "true",
+            "layout": cfg.get("voucher_layout", "vertical"),
+            "header_align": cfg.get("voucher_header_align", "center"),
+            "price_pos": cfg.get("voucher_price_pos", "top_center"),
+            "pad_top": int(cfg.get("voucher_padding_top") or 4),
+            "pad_x": int(cfg.get("voucher_padding_x") or 8),
+            "font_scale": int(cfg.get("voucher_font_scale") or 100),
+            "qr_size": int(cfg.get("voucher_qr_size") or 96),
         },
     }
 

@@ -612,6 +612,19 @@ class SimulatedMikroTikClient(MikroTikClient):
                         return True
             return False
 
+    def ping_host(self, ip_address: str, count: int = 2, mac_address: str | None = None) -> dict[str, Any]:
+        with _sim_lock:
+            st = self._state()
+            offline_ips = st.get("offline_ips") or set()
+            if ip_address in offline_ips:
+                return {"online": False, "latency_ms": None, "method": "icmp"}
+            return {"online": True, "latency_ms": 3, "method": "icmp"}
+
+    def get_neighbors(self) -> list[dict[str, Any]]:
+        with _sim_lock:
+            st = self._state()
+            return list(st.get("neighbors") or [])
+
 
 # --------------------------------------------------------------------------- Real librouteros Client
 class RealMikroTikClient(MikroTikClient):
@@ -1205,6 +1218,121 @@ class RealMikroTikClient(MikroTikClient):
                 path.remove(*ids)
                 return True
             return False
+
+        return self._run(_op)
+
+    @staticmethod
+    def _parse_ping_rows(rows: list[dict[str, Any]]) -> tuple[bool, int | None]:
+        received = 0
+        best_ms: int | None = None
+        for row in rows:
+            try:
+                received = max(received, int(row.get("received") or 0))
+            except (TypeError, ValueError):
+                pass
+            if row.get("status") in ("timeout", "host unreachable", "net unreachable", "no route to host"):
+                continue
+            rtt = str(row.get("time") or row.get("avg-rtt") or row.get("min-rtt") or "").strip()
+            if not rtt:
+                continue
+            if "ms" in rtt:
+                try:
+                    ms = int(rtt.split("ms", 1)[0])
+                    best_ms = ms if best_ms is None else min(best_ms, ms)
+                except ValueError:
+                    best_ms = best_ms if best_ms is not None else 1
+            elif "us" in rtt:
+                best_ms = 1
+        if received > 0 or best_ms is not None:
+            return True, (best_ms if best_ms is not None else 1)
+        return False, None
+
+    def ping_host(self, ip_address: str, count: int = 2, mac_address: str | None = None) -> dict[str, Any]:
+        """Detect online status of any device under MikroTik (ICMP ping + Layer-2 ARP ping for TP-Link/Totolink + live tables)."""
+        ip_clean = (ip_address or "").split("/")[0].strip()
+        mac_clean = (mac_address or "").replace("-", ":").upper().strip()
+
+        def _op(api):
+            # 1. Standard ICMP /ping via RouterOS API
+            try:
+                rows = list(api("/ping", address=ip_clean, count=count))
+                ok, ms = self._parse_ping_rows(rows)
+                if ok:
+                    return {"online": True, "latency_ms": ms, "method": "icmp"}
+            except Exception as exc:
+                log.debug("ICMP ping %s error: %s", ip_clean, exc)
+
+            # 2. Look up ARP entry (also gives interface for Layer-2 ARP Ping, which TP-Link/Totolink cannot block!)
+            arp_iface: str | None = None
+            arp_reachable = False
+            try:
+                for r in api.path("ip", "arp"):
+                    r_ip = str(r.get("address") or "").strip()
+                    r_mac = str(r.get("mac-address") or "").upper().strip()
+                    if (ip_clean and r_ip == ip_clean) or (mac_clean and r_mac == mac_clean):
+                        if r.get("interface"):
+                            arp_iface = str(r["interface"])
+                        st = str(r.get("status") or "").lower()
+                        if st in ("reachable", "delay", "probe") or (
+                            not st and bool(r.get("complete")) and not bool(r.get("invalid")) and not bool(r.get("disabled"))
+                        ):
+                            arp_reachable = True
+                        break
+            except Exception as exc:
+                log.debug("ARP lookup %s error: %s", ip_clean, exc)
+
+            # 2b. Layer-2 ARP Ping (works even when TP-Link 840N / Totolink blocks WAN ICMP ping!)
+            if arp_iface and ip_clean:
+                try:
+                    arp_rows = list(api("/ping", address=ip_clean, count=2, **{"arp-ping": True, "interface": arp_iface}))
+                    ok, ms = self._parse_ping_rows(arp_rows)
+                    if ok:
+                        return {"online": True, "latency_ms": ms, "method": "arp-ping"}
+                except Exception as exc:
+                    log.debug("ARP ping %s on %s error: %s", ip_clean, arp_iface, exc)
+
+            # 3. Check live Hotspot Host / Hotspot Active / PPP Active tables
+            try:
+                for r in api.path("ip", "hotspot", "host"):
+                    r_ip = str(r.get("address") or "").strip()
+                    r_to = str(r.get("to-address") or "").strip()
+                    r_mac = str(r.get("mac-address") or "").upper().strip()
+                    if (ip_clean and (r_ip == ip_clean or r_to == ip_clean)) or (mac_clean and r_mac == mac_clean):
+                        return {"online": True, "latency_ms": 1, "method": "hotspot-host"}
+            except Exception:
+                pass
+
+            try:
+                for r in api.path("ppp", "active"):
+                    if ip_clean and str(r.get("address") or "").strip() == ip_clean:
+                        return {"online": True, "latency_ms": 1, "method": "ppp-active"}
+            except Exception:
+                pass
+
+            if arp_reachable:
+                return {"online": True, "latency_ms": 1, "method": "arp-table"}
+
+            return {"online": False, "latency_ms": None, "method": "none"}
+
+        return self._run(_op)
+
+    def get_neighbors(self) -> list[dict[str, Any]]:
+        def _op(api):
+            rows = []
+            for r in api.path("ip", "neighbor"):
+                addr = str(r.get("address") or r.get("address4") or "").strip()
+                if not addr:
+                    continue
+                rows.append(
+                    {
+                        "identity": str(r.get("identity") or r.get("board") or addr).strip(),
+                        "address": addr,
+                        "mac_address": str(r.get("mac-address") or "").strip().upper() or None,
+                        "interface": str(r.get("interface") or "").strip(),
+                        "platform": str(r.get("platform") or "").strip(),
+                    }
+                )
+            return rows
 
         return self._run(_op)
 

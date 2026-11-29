@@ -281,6 +281,15 @@ def test_stage2_mikrotik_vouchers_and_bindings(client):
         b = db.scalar(select(HotspotBinding).where(HotspotBinding.mac_address == "11:22:33:44:55:66"))
         assert b is not None and b.bypass_confirmed_by is not None
         assert b.dhcp_remote_id is not None and b.arp_remote_id is not None
+        b_id = b.id
+
+    # One-click send binding to Topology Map
+    r_tomap = client.post(
+        f"/bindings/{b_id}/to-map",
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_tomap.status_code == 204
+    assert "Topologi Map" in r_tomap.headers["HX-Trigger"]
 
     # Pull existing IP Bindings from MikroTik into DB (seed 1 extra binding on router)
     st["ip_bindings"]["AA:BB:CC:11:22:33"] = {
@@ -628,14 +637,45 @@ def test_stage5_stage6_stage7_fonnte_telegram_ai_print_and_backup(client):
     )
     assert r_gw_test.status_code == 204
 
+    r_dev = client.post(
+        "/notifications/gateway/device-status",
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_dev.status_code == 200
+    assert "Status Device Fonnte" in r_dev.text
+
+    r_manual = client.post(
+        "/notifications/send-manual",
+        data={"phone": "081234567890", "message": "Halo ini tes manual"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_manual.status_code == 204
+
+    r_retry = client.post(
+        "/notifications/retry-failed",
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_retry.status_code == 204
+
+    r_ds_page = client.get("/design-studio")
+    assert r_ds_page.status_code == 200
+    assert "Desain Cetak" in r_ds_page.text
+
     r_des = client.post(
-        "/notifications/design",
+        "/design-studio",
         data={
             "voucher_theme": "modern",
             "voucher_accent_color": "#10B981",
             "voucher_header_text": "WIFI SUPER CEPAT",
             "voucher_footer_text": "Selamat berselancar!",
             "voucher_width_mm": "80",
+            "voucher_layout": "qr_top_right",
+            "voucher_header_align": "left",
+            "voucher_price_pos": "top_right",
+            "voucher_padding_top": "12",
+            "voucher_padding_x": "10",
+            "voucher_font_scale": "110",
+            "voucher_qr_size": "88",
             "voucher_show_qr": "true",
             "voucher_show_price": "true",
             "voucher_show_duration": "true",
@@ -645,6 +685,11 @@ def test_stage5_stage6_stage7_fonnte_telegram_ai_print_and_backup(client):
             "receipt_title": "KUITANSI PEMBAYARAN RESMI",
             "receipt_footer": "Terima kasih banyak",
             "receipt_width_mm": "80",
+            "receipt_header_align": "left",
+            "receipt_qr_pos": "top_right",
+            "receipt_padding_top": "10",
+            "receipt_font_scale": "105",
+            "receipt_qr_size": "80",
             "receipt_show_qr": "true",
             "receipt_show_address": "true",
             "receipt_show_phone": "true",
@@ -777,3 +822,141 @@ def test_stage5_stage6_stage7_fonnte_telegram_ai_print_and_backup(client):
     r_upd = client.post("/settings/update/check", headers={"X-CSRF-Token": csrf, "HX-Request": "true"})
     assert r_upd.status_code == 200
     assert "github.com" not in r_upd.text
+
+
+def test_topology_map_offline_alerts_and_telegram_menu(client):
+    csrf = login_as(client)
+    rid, _, _, _ = _seed_router_packages_customer(client, csrf)
+
+    # Save Admin WA alert phone
+    r_cfg = client.post(
+        "/topology/alert-settings",
+        data={"admin_alert_phone": "081299988877", "topology_alert_enabled": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_cfg.status_code == 204
+
+    # Add root router device + 2 child devices (1 online, 1 offline)
+    r_root = client.post(
+        "/topology",
+        data={"name": "Core MikroTik", "device_type": "router", "ip_address": "10.10.0.1", "router_id": str(rid), "alert_enabled": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_root.status_code == 204
+    with SessionLocal() as db:
+        from app.models import NetworkDevice
+
+        root_dev = db.scalar(select(NetworkDevice).where(NetworkDevice.name == "Core MikroTik"))
+        assert root_dev is not None
+        root_id = root_dev.id
+
+    r_ap1 = client.post(
+        "/topology",
+        data={"name": "AP Utara", "device_type": "ap", "ip_address": "10.10.0.11", "router_id": str(rid), "parent_id": str(root_id), "location": "Tower Utara", "alert_enabled": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    r_ap2 = client.post(
+        "/topology",
+        data={"name": "AP Selatan", "device_type": "ap", "ip_address": "10.10.0.12", "router_id": str(rid), "parent_id": str(root_id), "location": "Tower Selatan", "alert_enabled": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_ap1.status_code == 204 and r_ap2.status_code == 204
+
+    # Mark AP Selatan IP as offline in simulated MikroTik
+    st = get_simulated_store(f"router:{rid}")
+    st["offline_ips"] = {"10.10.0.12"}
+
+    # Scan all devices -> 2 online, 1 offline, auto-alert sent to Admin WA
+    r_scan = client.post("/topology/scan", headers={"X-CSRF-Token": csrf, "HX-Request": "true"})
+    assert r_scan.status_code == 204
+    assert "2 Online, 1 Offline" in r_scan.headers["HX-Trigger"]
+
+    # Diagram page renders solid green line (#10B981) AND red dashed line (stroke-dasharray)
+    r_map = client.get("/topology")
+    assert r_map.status_code == 200
+    assert "#10B981" in r_map.text
+    assert 'stroke="#F43F5E"' in r_map.text
+    assert 'stroke-dasharray="7 5"' in r_map.text
+    assert "AP Selatan" in r_map.text
+
+    # Telegram Bot interactive menu (/menu, /topologi, /offline, callback_query)
+    with SessionLocal() as db:
+        db.add(TelegramUser(telegram_user_id=777888, full_name="Admin Map", role="admin", is_active=True))
+        db.commit()
+
+        menu_res = handle_telegram_update(db, {"message": {"from": {"id": 777888}, "chat": {"id": 777888}, "text": "/menu"}})
+        assert menu_res["authorized"] is True
+        assert "inline_keyboard" in menu_res["reply_markup"]
+
+        cb_off = handle_telegram_update(db, {"callback_query": {"from": {"id": 777888}, "message": {"chat": {"id": 777888}}, "data": "/offline"}})
+        assert cb_off["authorized"] is True
+        assert "AP Selatan" in cb_off["reply"]
+        assert "10.10.0.12" in cb_off["reply"]
+
+        topo_res = handle_telegram_update(db, {"message": {"from": {"id": 777888}, "chat": {"id": 777888}, "text": "/topologi"}})
+        assert "Online: 2" in topo_res["reply"] and "Offline: 1" in topo_res["reply"]
+
+        on_res = handle_telegram_update(db, {"message": {"from": {"id": 777888}, "chat": {"id": 777888}, "text": "/online"}})
+        assert "AP Utara" in on_res["reply"]
+
+        tung_res = handle_telegram_update(db, {"message": {"from": {"id": 777888}, "chat": {"id": 777888}, "text": "/tunggakan"}})
+        assert "TUNGGAKAN" in tung_res["reply"]
+
+        lunas_res = handle_telegram_update(db, {"message": {"from": {"id": 777888}, "chat": {"id": 777888}, "text": "/lunas"}})
+        assert "LUNAS" in lunas_res["reply"]
+
+    # Telegram Bot UI config (encrypted token never leaked in HTML) + web simulator preview
+    r_tgcfg = client.post(
+        "/ai-telegram/bot/config",
+        data={
+            "telegram_bot_token": "999888:SecretTelegramTokenXYZ",
+            "telegram_admin_chat_id": "555444333",
+            "telegram_webhook_url": "https://billing.example.com/api/webhooks/telegram",
+        },
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_tgcfg.status_code == 204
+    tg_html = client.get("/ai-telegram").text
+    assert "SecretTelegramTokenXYZ" not in tg_html
+    assert "555444333" in tg_html
+
+    r_prev = client.post(
+        "/ai-telegram/bot/preview-cmd",
+        data={"cmd": "/offline"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_prev.status_code == 200
+    assert "AP Selatan" in r_prev.text
+
+    # Verify category filter (infra vs client), bulk-delete, and clear
+    r_rr = client.post(
+        "/topology",
+        data={"name": "Router Rumah Budi", "device_type": "router_rumah", "ip_address": "10.10.0.55", "router_id": str(rid), "parent_id": str(root_id), "alert_enabled": "true"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_rr.status_code == 204
+    assert "Router Rumah Budi" in client.get("/topology?category=client").text
+    assert "Router Rumah Budi" not in client.get("/topology?category=infra").text
+
+    with SessionLocal() as db:
+        from app.models import NetworkDevice
+
+        rr_dev = db.scalar(select(NetworkDevice).where(NetworkDevice.name == "Router Rumah Budi"))
+        assert rr_dev is not None
+        rr_id = rr_dev.id
+
+    r_bdel = client.post(
+        "/topology/bulk-delete",
+        data={"device_ids": [str(rr_id)]},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_bdel.status_code == 204
+    assert "1 alat dihapus" in r_bdel.headers["HX-Trigger"]
+
+    r_clr = client.post(
+        "/topology/clear",
+        data={"router_id": str(rid)},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true"},
+    )
+    assert r_clr.status_code == 204
+    assert "3 alat dibersihkan" in r_clr.headers["HX-Trigger"]

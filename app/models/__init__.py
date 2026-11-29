@@ -4,6 +4,7 @@ from app.models.customer import Customer, PPPoECustomer
 from app.models.hotspot import HotspotBinding, HotspotVoucher
 from app.models.package import Package
 from app.models.router import Router, RouterJob, RouterLog
+from app.models.topology import NetworkDevice
 from app.models.system import (
     AICommandLog,
     AuditLog,
@@ -23,6 +24,7 @@ __all__ = [
     "HotspotVoucher",
     "Invoice",
     "InvoiceItem",
+    "NetworkDevice",
     "NotificationJob",
     "NotificationLog",
     "PPPoECustomer",

@@ -1,0 +1,427 @@
+{% extends "layouts/base.html" %}
+{% from "partials/_macros.html" import page_tip %}
+{% block title %}Desain Cetak Voucher &amp; Kuitansi{% endblock %}
+{% block content %}
+<script id="design-init-data" type="application/json">
+{{ {
+  "brandName": brand.name,
+  "companyAddr": cfg.company_address,
+  "companyPhone": cfg.company_phone,
+  "v": {
+    "theme": cfg.voucher_theme,
+    "color": cfg.voucher_accent_color,
+    "header": cfg.voucher_header_text,
+    "footer": cfg.voucher_footer_text,
+    "width": cfg.voucher_width_mm,
+    "layout": cfg.voucher_layout,
+    "headerAlign": cfg.voucher_header_align,
+    "pricePos": cfg.voucher_price_pos,
+    "padTop": (cfg.voucher_padding_top|int),
+    "padX": (cfg.voucher_padding_x|int),
+    "fontScale": (cfg.voucher_font_scale|int),
+    "qrSize": (cfg.voucher_qr_size|int),
+    "qr": (cfg.voucher_show_qr == 'true'),
+    "price": (cfg.voucher_show_price == 'true'),
+    "duration": (cfg.voucher_show_duration == 'true'),
+    "quota": (cfg.voucher_show_quota == 'true')
+  },
+  "r": {
+    "theme": cfg.receipt_theme,
+    "color": cfg.receipt_accent_color,
+    "title": cfg.receipt_title,
+    "footer": cfg.receipt_footer,
+    "width": cfg.receipt_width_mm,
+    "headerAlign": cfg.receipt_header_align,
+    "qrPos": cfg.receipt_qr_pos,
+    "padTop": (cfg.receipt_padding_top|int),
+    "fontScale": (cfg.receipt_font_scale|int),
+    "qrSize": (cfg.receipt_qr_size|int),
+    "qr": (cfg.receipt_show_qr == 'true'),
+    "address": (cfg.receipt_show_address == 'true'),
+    "phone": (cfg.receipt_show_phone == 'true')
+  }
+}|tojson }}
+</script>
+<script>
+  window.designStudio = function () {
+    const raw = document.getElementById('design-init-data');
+    const init = raw ? JSON.parse(raw.textContent) : {};
+    return {
+      tab: window.location.hash === '#kuitansi' ? 'receipt' : 'voucher',
+      brandName: init.brandName || 'ARS NET',
+      companyAddr: init.companyAddr || '',
+      companyPhone: init.companyPhone || '',
+      v: init.v || {},
+      r: init.r || {},
+      vHeaderText() {
+        return (this.v.header || '{company} HOTSPOT').split('{company}').join(this.brandName || 'ARS NET');
+      },
+      resetVoucher() {
+        this.v = {
+          theme: 'classic', color: '#3B82F6', header: '{company} HOTSPOT',
+          footer: 'Terima kasih telah menggunakan layanan kami.', width: '58',
+          layout: 'vertical', headerAlign: 'center', pricePos: 'top_center',
+          padTop: 4, padX: 8, fontScale: 100, qrSize: 96,
+          qr: true, price: true, duration: true, quota: true
+        };
+      },
+      resetReceipt() {
+        this.r = {
+          theme: 'classic', color: '#0F172A', title: 'KUITANSI PEMBAYARAN',
+          footer: 'Terima kasih telah menggunakan layanan kami.', width: '58',
+          headerAlign: 'center', qrPos: 'bottom_center',
+          padTop: 4, fontScale: 100, qrSize: 100,
+          qr: true, address: true, phone: true
+        };
+      }
+    };
+  };
+</script>
+
+<form x-data="designStudio()" hx-post="/design-studio" hx-swap="none" hx-indicator="#global-loader" class="space-y-5">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <!-- Header -->
+  <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Desain Cetak</h1>
+        {{ page_tip('Atur tata letak (posisi QR kanan atas/kanan/bawah, rata kiri/tengah/kanan, posisi harga), geser margin atas/samping, skala ukuran font, dan ukuran QR untuk cetak Voucher & Kuitansi Thermal 58mm/80mm. Semua perubahan langsung terlihat di Live Preview sebelum disimpan.', 'Tips Desain Cetak') }}
+      </div>
+      <p class="text-xs sm:text-sm text-slate-500">Studio tata letak &amp; adjust cetak thermal Voucher Hotspot &amp; Kuitansi Pembayaran</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/print/vouchers/thermal" target="_blank" class="btn btn-ghost"><i data-lucide="printer" class="h-4 w-4"></i>Tes Cetak</a>
+      <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Desain</button>
+    </div>
+  </div>
+
+  <!-- Tab Switcher -->
+  <div class="rounded-2xl border border-slate-200 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-900/80 inline-flex gap-1">
+    <button type="button" @click="tab='voucher'; history.replaceState(null,'','#voucher')"
+            :class="tab==='voucher' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+            class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition">
+      <i data-lucide="ticket" class="h-4 w-4"></i>Desain Voucher
+    </button>
+    <button type="button" @click="tab='receipt'; history.replaceState(null,'','#kuitansi')"
+            :class="tab==='receipt' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+            class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition">
+      <i data-lucide="receipt" class="h-4 w-4"></i>Desain Kuitansi / Nota
+    </button>
+  </div>
+
+  <!-- ================= TAB 1: DESAIN VOUCHER ================= -->
+  <div x-show="tab==='voucher'" class="grid gap-5 lg:grid-cols-12">
+    <div class="card space-y-4 lg:col-span-7 text-sm">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+        <h2 class="font-semibold">Pengaturan Tata Letak &amp; Gaya Voucher</h2>
+        <button type="button" @click="resetVoucher()" class="btn btn-ghost btn-sm"><i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Reset</button>
+      </div>
+
+      <!-- Layout & Position Controls -->
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label">Tata Letak (Layout)</label>
+          <select name="voucher_layout" x-model="v.layout" class="select">
+            <option value="vertical">Vertikal Standar</option>
+            <option value="qr_top_right">QR di Kanan Atas</option>
+            <option value="qr_right">QR di Samping Kanan</option>
+            <option value="compact_row">Ringkas 2 Kolom</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Posisi Header</label>
+          <select name="voucher_header_align" x-model="v.headerAlign" class="select">
+            <option value="left">Rata Kiri</option>
+            <option value="center">Rata Tengah</option>
+            <option value="right">Rata Kanan</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Posisi Harga</label>
+          <select name="voucher_price_pos" x-model="v.pricePos" class="select">
+            <option value="top_center">Tengah Atas</option>
+            <option value="top_right">Kanan Atas (Header)</option>
+            <option value="inside_box">Dalam Kotak Kode</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Theme, Color & Width -->
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label">Tema Kartu</label>
+          <select name="voucher_theme" x-model="v.theme" class="select">
+            <option value="classic">Klasik Thermal (Tegas)</option>
+            <option value="modern">Modern Header Warna</option>
+            <option value="dark">Header Hitam Pekat</option>
+            <option value="minimal">Minimalis Hemat Kertas</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Warna Aksen</label>
+          <div class="flex items-center gap-1.5">
+            <input type="color" name="voucher_accent_color" x-model="v.color" class="input !h-10 !w-12 !p-1 cursor-pointer shrink-0">
+            <div class="flex gap-1">
+              {% for c in ['#000000','#3B82F6','#10B981','#8B5CF6','#E11D48'] %}
+              <button type="button" @click="v.color='{{ c }}'" class="h-6 w-6 rounded-full border border-slate-300 shadow-sm" style="background:{{ c }}"></button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="label">Lebar Kertas</label>
+          <select name="voucher_width_mm" x-model="v.width" class="select">
+            <option value="58">Thermal 58 mm</option>
+            <option value="80">Thermal 80 mm</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Fine-Tune Adjust Sliders (Geser Atas, Margin Samping, Skala Font, Ukuran QR) -->
+      <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Adjust Posisi, Spasi &amp; Ukuran Cetak</div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Geser Atas (Padding Top)</span><b class="font-mono" x-text="v.padTop + ' px'"></b></div>
+            <input type="range" name="voucher_padding_top" x-model.number="v.padTop" min="0" max="30" step="1" class="w-full accent-primary cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Margin Kiri / Kanan</span><b class="font-mono" x-text="v.padX + ' px'"></b></div>
+            <input type="range" name="voucher_padding_x" x-model.number="v.padX" min="0" max="16" step="1" class="w-full accent-primary cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Skala Ukuran Font</span><b class="font-mono" x-text="v.fontScale + '%'"></b></div>
+            <input type="range" name="voucher_font_scale" x-model.number="v.fontScale" min="85" max="135" step="5" class="w-full accent-primary cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Ukuran QR Code</span><b class="font-mono" x-text="v.qrSize + ' px'"></b></div>
+            <input type="range" name="voucher_qr_size" x-model.number="v.qrSize" min="56" max="130" step="4" class="w-full accent-primary cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <!-- Texts & Toggles -->
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label">Teks Header ({company} = nama usaha)</label>
+          <input type="text" name="voucher_header_text" x-model="v.header" class="input">
+        </div>
+        <div>
+          <label class="label">Teks Footer</label>
+          <input type="text" name="voucher_footer_text" x-model="v.footer" class="input">
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 pt-1 text-xs">
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="voucher_show_price" value="true" x-model="v.price" class="rounded"><span>Tampil Harga</span></label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="voucher_show_duration" value="true" x-model="v.duration" class="rounded"><span>Tampil Durasi</span></label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="voucher_show_quota" value="true" x-model="v.quota" class="rounded"><span>Tampil Kuota</span></label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="voucher_show_qr" value="true" x-model="v.qr" class="rounded"><span>Tampil QR Code</span></label>
+      </div>
+    </div>
+
+    <!-- Voucher Live Preview -->
+    <div class="card flex flex-col items-center justify-start bg-slate-100/80 dark:bg-slate-900/60 lg:col-span-5">
+      <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Live Preview Thermal (<span x-text="v.width"></span>mm)</div>
+      <div class="bg-white text-black shadow-xl transition-all overflow-hidden max-w-full"
+           :style="{
+             width: v.width === '80' ? '280px' : '220px',
+             borderRadius: v.theme === 'modern' || v.theme === 'dark' ? '6px' : '2px',
+             border: v.theme === 'classic' ? '2px dashed #000' : '2px solid #000',
+             fontSize: (12 * (v.fontScale / 100)) + 'px'
+           }">
+        <!-- Header -->
+        <div class="px-2.5 py-2 font-black uppercase flex items-center justify-between gap-2"
+             :style="v.theme === 'modern' ? { background: v.color, color: '#fff', borderBottom: '2px solid #000' } : (v.theme === 'dark' ? { background: '#000', color: '#fff' } : { borderBottom: '2px dashed #000' })">
+          <div class="flex-1" :style="{ textAlign: v.price && v.pricePos === 'top_right' ? 'left' : v.headerAlign }" x-text="vHeaderText()"></div>
+          <div x-show="v.price && v.pricePos === 'top_right'" class="shrink-0 font-black">Rp 5.000</div>
+        </div>
+
+        <!-- Body -->
+        <div :style="{ paddingTop: v.padTop + 'px', paddingLeft: v.padX + 'px', paddingRight: v.padX + 'px', paddingBottom: '8px' }" class="space-y-1.5 font-sans font-semibold">
+          <!-- QR Top Right Layout -->
+          <template x-if="v.layout === 'qr_top_right'">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1 min-w-0 space-y-1">
+                <div x-show="v.price && v.pricePos === 'top_center'" class="font-black text-base">Rp 5.000</div>
+                <div class="border-2 border-black rounded p-1.5 text-center">
+                  <div class="text-[9px] font-extrabold">KODE / USER</div>
+                  <div class="font-mono font-black text-base tracking-wider">ARS8X92K</div>
+                  <div x-show="v.price && v.pricePos === 'inside_box'" class="text-[11px] font-black">Rp 5.000</div>
+                </div>
+              </div>
+              <div x-show="v.qr" class="shrink-0 border-2 border-black rounded flex items-center justify-center font-mono text-[9px] font-black"
+                   :style="{ width: Math.min(v.qrSize, 82) + 'px', height: Math.min(v.qrSize, 82) + 'px' }">QR</div>
+            </div>
+          </template>
+
+          <!-- Standard / QR Right / Compact Layouts -->
+          <template x-if="v.layout !== 'qr_top_right'">
+            <div class="space-y-1.5">
+              <div x-show="v.price && v.pricePos === 'top_center'" class="text-center font-black text-base">Rp 5.000</div>
+              <div :class="v.layout === 'qr_right' ? 'flex items-center gap-2' : ''">
+                <div class="flex-1 border-2 border-black rounded p-1.5 text-center">
+                  <div class="text-[9px] font-extrabold">KODE / USER</div>
+                  <div class="font-mono font-black text-base tracking-wider">ARS8X92K</div>
+                  <div class="font-mono text-[10px] font-bold">(User &amp; Pass Sama)</div>
+                  <div x-show="v.price && v.pricePos === 'inside_box'" class="text-[11px] font-black mt-0.5">Rp 5.000</div>
+                </div>
+                <div x-show="v.qr && v.layout === 'qr_right'" class="shrink-0 border-2 border-black rounded flex items-center justify-center font-mono text-[9px] font-black"
+                     :style="{ width: Math.min(v.qrSize, 78) + 'px', height: Math.min(v.qrSize, 78) + 'px' }">QR</div>
+              </div>
+            </div>
+          </template>
+
+          <!-- Details -->
+          <div :class="v.layout === 'compact_row' ? 'grid grid-cols-2 gap-x-2 text-[10px]' : 'space-y-0.5 text-[11px]'">
+            <div class="flex justify-between"><span>Profil</span><span class="font-extrabold">hs-1hari</span></div>
+            <div x-show="v.duration" class="flex justify-between"><span>Durasi</span><span class="font-extrabold">1 hari</span></div>
+            <div x-show="v.quota" class="flex justify-between"><span>Kuota</span><span class="font-extrabold">5 GB</span></div>
+          </div>
+
+          <!-- Bottom QR (for vertical / compact_row) -->
+          <div x-show="v.qr && (v.layout === 'vertical' || v.layout === 'compact_row')" class="pt-1 flex justify-center">
+            <div class="border-2 border-black rounded flex items-center justify-center font-mono text-[9px] font-black"
+                 :style="{ width: v.qrSize + 'px', height: v.qrSize + 'px' }">QR CODE</div>
+          </div>
+
+          <div class="pt-1 border-t border-dashed border-black text-center text-[10px] font-bold" x-text="v.footer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 2: DESAIN KUITANSI / NOTA ================= -->
+  <div x-show="tab==='receipt'" x-cloak class="grid gap-5 lg:grid-cols-12">
+    <div class="card space-y-4 lg:col-span-7 text-sm">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+        <h2 class="font-semibold">Pengaturan Tata Letak &amp; Gaya Kuitansi / Nota</h2>
+        <button type="button" @click="resetReceipt()" class="btn btn-ghost btn-sm"><i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Reset</button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label">Tema Kuitansi</label>
+          <select name="receipt_theme" x-model="r.theme" class="select">
+            <option value="classic">Klasik Thermal</option>
+            <option value="modern">Modern Header Warna</option>
+            <option value="compact">Ringkas (Compact)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Posisi Header</label>
+          <select name="receipt_header_align" x-model="r.headerAlign" class="select">
+            <option value="left">Rata Kiri</option>
+            <option value="center">Rata Tengah</option>
+            <option value="right">Rata Kanan</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Posisi QR Verifikasi</label>
+          <select name="receipt_qr_pos" x-model="r.qrPos" class="select">
+            <option value="bottom_center">Bawah Tengah</option>
+            <option value="top_right">Kanan Atas</option>
+            <option value="bottom_right">Kanan Bawah</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label">Warna Aksen</label>
+          <div class="flex items-center gap-1.5">
+            <input type="color" name="receipt_accent_color" x-model="r.color" class="input !h-10 !w-12 !p-1 cursor-pointer shrink-0">
+            <div class="flex gap-1">
+              {% for c in ['#000000','#0F172A','#2563EB','#059669','#7C3AED'] %}
+              <button type="button" @click="r.color='{{ c }}'" class="h-6 w-6 rounded-full border border-slate-300 shadow-sm" style="background:{{ c }}"></button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="label">Lebar Kertas</label>
+          <select name="receipt_width_mm" x-model="r.width" class="select">
+            <option value="58">Thermal 58 mm</option>
+            <option value="80">Thermal 80 mm</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 space-y-3">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Adjust Posisi &amp; Ukuran Cetak</div>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Geser Atas</span><b class="font-mono" x-text="r.padTop + ' px'"></b></div>
+            <input type="range" name="receipt_padding_top" x-model.number="r.padTop" min="0" max="30" step="1" class="w-full accent-primary cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Skala Font</span><b class="font-mono" x-text="r.fontScale + '%'"></b></div>
+            <input type="range" name="receipt_font_scale" x-model.number="r.fontScale" min="85" max="135" step="5" class="w-full accent-primary cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span>Ukuran QR</span><b class="font-mono" x-text="r.qrSize + ' px'"></b></div>
+            <input type="range" name="receipt_qr_size" x-model.number="r.qrSize" min="56" max="130" step="4" class="w-full accent-primary cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label">Judul Nota / Kuitansi</label>
+          <input type="text" name="receipt_title" x-model="r.title" class="input">
+        </div>
+        <div>
+          <label class="label">Footer Kuitansi</label>
+          <input type="text" name="receipt_footer" x-model="r.footer" class="input">
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 pt-1 text-xs">
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="receipt_show_address" value="true" x-model="r.address" class="rounded"><span>Tampil Alamat</span></label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="receipt_show_phone" value="true" x-model="r.phone" class="rounded"><span>Tampil No. WA</span></label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" name="receipt_show_qr" value="true" x-model="r.qr" class="rounded"><span>Tampil QR Verifikasi</span></label>
+      </div>
+    </div>
+
+    <!-- Receipt Live Preview -->
+    <div class="card flex flex-col items-center justify-start bg-slate-100/80 dark:bg-slate-900/60 lg:col-span-5">
+      <div class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Live Preview Kuitansi (<span x-text="r.width"></span>mm)</div>
+      <div class="bg-white text-black shadow-xl transition-all overflow-hidden max-w-full border border-slate-300"
+           :style="{ width: r.width === '80' ? '280px' : '220px', fontSize: (11 * (r.fontScale / 100)) + 'px' }">
+        <div :style="{ paddingTop: r.padTop + 'px' }" class="p-2.5 font-sans font-semibold space-y-1.5">
+          <!-- Header + Optional QR Top Right -->
+          <div class="flex items-start justify-between gap-2 pb-1.5 border-b border-dashed border-black"
+               :style="r.theme === 'modern' ? { background: r.color, color: '#fff', padding: '6px', borderRadius: '4px', borderBottom: 'none' } : {}">
+            <div class="flex-1" :style="{ textAlign: (r.qr && r.qrPos === 'top_right') ? 'left' : r.headerAlign }">
+              <div class="font-black text-sm uppercase" x-text="brandName || 'ARS NET'"></div>
+              <div x-show="r.address && companyAddr" class="text-[10px]" x-text="companyAddr"></div>
+              <div x-show="r.phone && companyPhone" class="text-[10px]" x-text="'WA: ' + companyPhone"></div>
+              <div class="font-extrabold text-[11px] mt-0.5" x-text="r.title"></div>
+            </div>
+            <div x-show="r.qr && r.qrPos === 'top_right'" class="shrink-0 bg-white text-black border-2 border-black rounded flex items-center justify-center font-mono text-[8px] font-black"
+                 :style="{ width: Math.min(r.qrSize, 64) + 'px', height: Math.min(r.qrSize, 64) + 'px' }">QR</div>
+          </div>
+
+          <div class="space-y-0.5">
+            <div class="flex justify-between"><span>No Trx</span><span class="font-mono font-bold">PAY-202611-01</span></div>
+            <div class="flex justify-between"><span>Pelanggan</span><span class="font-bold">Budi Santoso</span></div>
+            <div class="flex justify-between"><span>Metode</span><span class="font-bold">TUNAI</span></div>
+          </div>
+          <div class="border-t border-dashed border-black pt-1">
+            <div class="flex justify-between font-black text-sm"><span>NOMINAL</span><span>Rp 150.000</span></div>
+            <div class="flex justify-between"><span>STATUS</span><span class="font-black">LUNAS</span></div>
+          </div>
+
+          <div x-show="r.qr && r.qrPos !== 'top_right'" class="pt-1 flex" :class="r.qrPos === 'bottom_right' ? 'justify-end' : 'justify-center'">
+            <div class="border-2 border-black rounded flex items-center justify-center font-mono text-[9px] font-black"
+                 :style="{ width: r.qrSize + 'px', height: r.qrSize + 'px' }">QR VERIF</div>
+          </div>
+
+          <div class="pt-1 border-t border-dashed border-black text-center text-[10px] font-bold" x-text="r.footer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -52,6 +52,36 @@ def detect_duplicate_macs(db: Session) -> list[str]:
     return [r[0] for r in rows]
 
 
+def duplicate_mac_details(db: Session, routers_map: dict[int, Router] | None = None) -> list[dict]:
+    """Return detailed locations (router, location, device name, IP, type) for MACs present on >1 router."""
+    macs = detect_duplicate_macs(db)
+    if not macs:
+        return []
+    if routers_map is None:
+        routers_map = {r.id: r for r in db.scalars(select(Router))}
+    bindings = list(
+        db.scalars(
+            select(HotspotBinding)
+            .where(HotspotBinding.mac_address.in_(macs))
+            .order_by(HotspotBinding.mac_address, HotspotBinding.router_id)
+        )
+    )
+    grouped: dict[str, list[dict]] = {m: [] for m in macs}
+    for b in bindings:
+        r = routers_map.get(b.router_id) if b.router_id else None
+        grouped[b.mac_address].append(
+            {
+                "id": b.id,
+                "name": b.name,
+                "router_name": r.name if r else "Tanpa Router",
+                "router_location": (r.location or "") if r else "",
+                "ip_address": b.ip_address or "-",
+                "binding_type": b.binding_type,
+            }
+        )
+    return [{"mac": m, "entries": grouped[m]} for m in macs if len(grouped[m]) > 1]
+
+
 def _snapshot(b: HotspotBinding) -> dict:
     return {
         "name": b.name,

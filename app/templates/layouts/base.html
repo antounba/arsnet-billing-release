@@ -66,12 +66,14 @@
         {{ nav('/vouchers', 'ticket', 'Hotspot Voucher', 'vouchers', 'vouchers.view') }}
         {{ nav('/packages', 'package', 'Paket Internet', 'packages', 'packages.view') }}
         {{ nav('/routers', 'router', 'Router MikroTik', 'routers', 'routers.view') }}
+        {{ nav('/topology', 'network', 'Topologi & Map', 'topology', 'routers.view') }}
         {% endif %}
 
         {% if current_user and (current_user.has_permission('invoices.view') or current_user.has_permission('notifications.manage') or current_user.has_permission('settings.manage')) %}
         <div class="nav-section" x-show="!collapsed || mobileOpen">Keuangan &amp; Otomasi</div>
         {{ nav('/invoices', 'receipt', 'Invoice & Billing', 'invoices', 'invoices.view') }}
         {{ nav('/notifications', 'message-square', 'WhatsApp Fonnte', 'notifications', 'notifications.manage') }}
+        {{ nav('/design-studio', 'palette', 'Desain Cetak', 'design_studio', 'notifications.manage') }}
         {{ nav('/ai-telegram', 'bot', 'Telegram & AI Agent', 'ai_telegram', 'settings.manage') }}
         {% endif %}
 

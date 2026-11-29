@@ -2,138 +2,224 @@
 {% from "partials/_macros.html" import page_tip %}
 {% block title %}WhatsApp Gateway &amp; Studio Template{% endblock %}
 {% block content %}
-<div class="space-y-5"
-     x-data="{
-       tab: (window.location.hash === '#desain' ? 'desain' : (window.location.hash === '#template' ? 'template' : (window.location.hash === '#broadcast' ? 'broadcast' : 'gateway'))),
-       activeTpl: 'tpl_voucher',
-       brandName: {{ brand.name|tojson }},
-       companyAddr: {{ cfg.company_address|tojson }},
-       companyPhone: {{ cfg.company_phone|tojson }},
-       tpls: {
-         tpl_voucher: {{ cfg.tpl_voucher|tojson }},
-         tpl_paid: {{ cfg.tpl_paid|tojson }},
-         tpl_invoice: {{ cfg.tpl_invoice|tojson }},
-         tpl_reminder: {{ cfg.tpl_reminder|tojson }},
-         tpl_suspend: {{ cfg.tpl_suspend|tojson }},
-         tpl_reactivate: {{ cfg.tpl_reactivate|tojson }},
-         tpl_outage: {{ cfg.tpl_outage|tojson }},
-         tpl_maintenance: {{ cfg.tpl_maintenance|tojson }}
-       },
-       vDesign: {
-         theme: {{ cfg.voucher_theme|tojson }},
-         color: {{ cfg.voucher_accent_color|tojson }},
-         header: {{ cfg.voucher_header_text|tojson }},
-         footer: {{ cfg.voucher_footer_text|tojson }},
-         width: {{ cfg.voucher_width_mm|tojson }},
-         qr: {{ (cfg.voucher_show_qr == 'true')|tojson }},
-         price: {{ (cfg.voucher_show_price == 'true')|tojson }},
-         duration: {{ (cfg.voucher_show_duration == 'true')|tojson }},
-         quota: {{ (cfg.voucher_show_quota == 'true')|tojson }}
-       },
-       rDesign: {
-         theme: {{ cfg.receipt_theme|tojson }},
-         color: {{ cfg.receipt_accent_color|tojson }},
-         title: {{ cfg.receipt_title|tojson }},
-         footer: {{ cfg.receipt_footer|tojson }},
-         width: {{ cfg.receipt_width_mm|tojson }},
-         qr: {{ (cfg.receipt_show_qr == 'true')|tojson }},
-         address: {{ (cfg.receipt_show_address == 'true')|tojson }},
-         phone: {{ (cfg.receipt_show_phone == 'true')|tojson }}
-       },
-       insertVar(v) {
-         this.tpls[this.activeTpl] = (this.tpls[this.activeTpl] || '') + v;
-       },
-       previewWa() {
-         const map = {
-           '{company}': this.brandName || 'ARS NET',
-           '{nama}': 'Budi Santoso',
-           '{paket}': 'Paket 1 Hari',
-           '{harga}': 'Rp 5.000',
-           '{durasi}': '1 hari',
-           '{kuota}': '5 GB',
-           '{username}': 'ARS8X92K',
-           '{password}': 'ARS8X92K',
-           '{berlaku}': '30/12/2026',
-           '{invoice}': 'INV-202611-0001',
-           '{periode}': '2026-11',
-           '{total}': 'Rp 150.000',
-           '{sisa}': 'Rp 150.000',
-           '{nominal}': 'Rp 150.000',
-           '{tanggal}': '29/11/2026 09:30',
-           '{jatuh_tempo}': '10/12/2026',
-           '{pesan}': 'Perbaikan kabel FO area RT 02 pukul 13.00-14.00 WIB.'
-         };
-         let txt = this.tpls[this.activeTpl] || '';
-         for (const [k, val] of Object.entries(map)) { txt = txt.split(k).join(val); }
-         return txt;
-       },
-       vHeaderPreview() {
-         return (this.vDesign.header || '{company} HOTSPOT').split('{company}').join(this.brandName || 'ARS NET');
-       }
-     }">
+<script id="notif-init-data" type="application/json">
+{{ {
+  "brandName": brand.name,
+  "companyAddr": cfg.company_address,
+  "companyPhone": cfg.company_phone,
+  "gatewayPhone": cfg.fonnte_gateway_phone,
+  "defaultTpls": default_tpls,
+  "tpls": {
+    "tpl_voucher": cfg.tpl_voucher,
+    "tpl_paid": cfg.tpl_paid,
+    "tpl_invoice": cfg.tpl_invoice,
+    "tpl_reminder": cfg.tpl_reminder,
+    "tpl_suspend": cfg.tpl_suspend,
+    "tpl_reactivate": cfg.tpl_reactivate,
+    "tpl_outage": cfg.tpl_outage,
+    "tpl_maintenance": cfg.tpl_maintenance
+  },
+  "vDesign": {
+    "theme": cfg.voucher_theme,
+    "color": cfg.voucher_accent_color,
+    "header": cfg.voucher_header_text,
+    "footer": cfg.voucher_footer_text,
+    "width": cfg.voucher_width_mm,
+    "qr": (cfg.voucher_show_qr == 'true'),
+    "price": (cfg.voucher_show_price == 'true'),
+    "duration": (cfg.voucher_show_duration == 'true'),
+    "quota": (cfg.voucher_show_quota == 'true')
+  },
+  "rDesign": {
+    "theme": cfg.receipt_theme,
+    "color": cfg.receipt_accent_color,
+    "title": cfg.receipt_title,
+    "footer": cfg.receipt_footer,
+    "width": cfg.receipt_width_mm,
+    "qr": (cfg.receipt_show_qr == 'true'),
+    "address": (cfg.receipt_show_address == 'true'),
+    "phone": (cfg.receipt_show_phone == 'true')
+  }
+}|tojson }}
+</script>
+<script>
+  window.notifStudio = function () {
+    const raw = document.getElementById('notif-init-data');
+    const init = raw ? JSON.parse(raw.textContent) : {};
+    const h = window.location.hash;
+    const startTab = (h === '#desain' ? 'desain' : (h === '#template' ? 'template' : (h === '#broadcast' ? 'broadcast' : 'gateway')));
+    return {
+      tab: startTab,
+      activeTpl: 'tpl_voucher',
+      brandName: init.brandName || 'ARS NET',
+      companyAddr: init.companyAddr || '',
+      companyPhone: init.companyPhone || '',
+      gatewayPhone: init.gatewayPhone || '',
+      defaultTpls: init.defaultTpls || {},
+      tpls: init.tpls || {},
+      vDesign: init.vDesign || { theme: 'classic', color: '#3B82F6', header: '{company} HOTSPOT', footer: '', width: '58', qr: true, price: true, duration: true, quota: true },
+      rDesign: init.rDesign || { theme: 'classic', color: '#0F172A', title: 'KUITANSI PEMBAYARAN', footer: '', width: '58', qr: true, address: true, phone: true },
+      insertVar(v) {
+        this.tpls[this.activeTpl] = (this.tpls[this.activeTpl] || '') + v;
+      },
+      resetTpl() {
+        if (this.defaultTpls[this.activeTpl] !== undefined) {
+          this.tpls[this.activeTpl] = this.defaultTpls[this.activeTpl];
+        }
+      },
+      previewWa() {
+        const map = {
+          '{company}': this.brandName || 'ARS NET',
+          '{nama}': 'Budi Santoso',
+          '{paket}': 'Paket 1 Hari',
+          '{harga}': 'Rp 5.000',
+          '{durasi}': '1 hari',
+          '{kuota}': '5 GB',
+          '{username}': 'ARS8X92K',
+          '{password}': 'ARS8X92K',
+          '{berlaku}': '30/12/2026',
+          '{invoice}': 'INV-202611-0001',
+          '{periode}': '2026-11',
+          '{total}': 'Rp 150.000',
+          '{sisa}': 'Rp 150.000',
+          '{nominal}': 'Rp 150.000',
+          '{tanggal}': '29/11/2026 09:30',
+          '{jatuh_tempo}': '10/12/2026',
+          '{pesan}': 'Perbaikan kabel FO area RT 02 pukul 13.00-14.00 WIB.'
+        };
+        let txt = this.tpls[this.activeTpl] || '';
+        for (const [k, val] of Object.entries(map)) { txt = txt.split(k).join(val); }
+        return txt;
+      },
+      vHeaderPreview() {
+        return (this.vDesign.header || '{company} HOTSPOT').split('{company}').join(this.brandName || 'ARS NET');
+      }
+    };
+  };
+</script>
+
+<div class="space-y-5" x-data="notifStudio()">
 
   <!-- Header -->
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">WhatsApp &amp; Template</h1>
-        {{ page_tip('Atur URL API & Token Fonnte langsung di tab Gateway lalu klik Tes Kirim ke nomor WA Anda sendiri. Gunakan tab Template WA untuk mengkustomisasi seluruh pesan otomatis dengan Live Preview, dan tab Desain Visual untuk mengatur tampilan kartu Voucher & Kuitansi.', 'Tips WA & Template') }}
-        {% if fonnte_configured %}<span class="badge badge-green">Live</span>{% else %}<span class="badge badge-amber">Belum Live</span>{% endif %}
+        {{ page_tip('1) Isi URL API & Token Fonnte di tab Gateway WA lalu klik Cek Device & Tes Kirim ke nomor Anda sendiri.\n2) Atur 8 template pesan otomatis beserta Live Preview di tab Template WA.\n3) Sesuaikan desain kartu Voucher & Kuitansi di tab Desain Visual.\n4) Kirim pesan manual, broadcast, atau pantau antrean di tab Broadcast & Log.', 'Tips WhatsApp & Template') }}
+        {% if fonnte_configured %}
+        <span class="badge badge-green"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Live Fonnte</span>
+        {% else %}
+        <span class="badge badge-amber">Belum Live</span>
+        {% endif %}
       </div>
-      <p class="text-xs sm:text-sm text-slate-500">Pengaturan Gateway Fonnte, Template WA, Desain Voucher &amp; Kuitansi</p>
+      <p class="text-xs sm:text-sm text-slate-500">Gateway Fonnte, Custom Template WA, Desain Visual Voucher &amp; Kuitansi</p>
     </div>
     <div class="flex flex-wrap gap-1.5 sm:gap-2">
-      <button class="btn btn-ghost" hx-post="/notifications/run-reminders" hx-swap="none"><i data-lucide="bell-ring" class="h-4 w-4"></i>Reminder</button>
-      <button class="btn btn-primary" hx-post="/notifications/process-queue" hx-swap="none"><i data-lucide="send" class="h-4 w-4"></i>Kirim</button>
+      <button class="btn btn-ghost" hx-post="/notifications/run-reminders" hx-swap="none" hx-indicator="#global-loader">
+        <i data-lucide="bell-ring" class="h-4 w-4"></i>Reminder
+      </button>
+      <button class="btn btn-primary" hx-post="/notifications/process-queue" hx-swap="none" hx-indicator="#global-loader">
+        <i data-lucide="send" class="h-4 w-4"></i>Kirim Antrean
+      </button>
     </div>
   </div>
 
-  <!-- Navigation Tabs -->
-  <div class="flex gap-1.5 overflow-x-auto pb-1">
-    <button type="button" @click="tab='gateway'; history.replaceState(null,'','#gateway')"
-            :class="tab==='gateway' ? 'btn-primary' : 'btn-ghost'" class="btn btn-sm shrink-0">
-      <i data-lucide="plug-zap" class="h-3.5 w-3.5"></i>Gateway WA
-    </button>
-    <button type="button" @click="tab='template'; history.replaceState(null,'','#template')"
-            :class="tab==='template' ? 'btn-primary' : 'btn-ghost'" class="btn btn-sm shrink-0">
-      <i data-lucide="message-square-text" class="h-3.5 w-3.5"></i>Template WA
-    </button>
-    <button type="button" @click="tab='desain'; history.replaceState(null,'','#desain')"
-            :class="tab==='desain' ? 'btn-primary' : 'btn-ghost'" class="btn btn-sm shrink-0">
-      <i data-lucide="palette" class="h-3.5 w-3.5"></i>Desain Visual
-    </button>
-    <button type="button" @click="tab='broadcast'; history.replaceState(null,'','#broadcast')"
-            :class="tab==='broadcast' ? 'btn-primary' : 'btn-ghost'" class="btn btn-sm shrink-0">
-      <i data-lucide="megaphone" class="h-3.5 w-3.5"></i>Broadcast &amp; Log
-    </button>
+  <!-- Compact KPI Strip (2x2 on mobile, 4 cols on desktop) -->
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon {{ 'bg-emerald-500/15 text-emerald-500' if has_fonnte_token else 'bg-amber-500/15 text-amber-500' }} !h-10 !w-10 shrink-0">
+        <i data-lucide="plug-zap" class="h-5 w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[11px] text-slate-500">Gateway Fonnte</div>
+        <div class="text-sm font-bold truncate">{{ 'Token Aktif' if has_fonnte_token else 'Belum Diatur' }}</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-amber-500/15 text-amber-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="clock" class="h-5 w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[11px] text-slate-500">Antrean Pending</div>
+        <div class="text-sm font-bold">{{ stats.pending }}</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-emerald-500/15 text-emerald-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="check-check" class="h-5 w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[11px] text-slate-500">Terkirim</div>
+        <div class="text-sm font-bold">{{ stats.sent }}</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-rose-500/15 text-rose-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="alert-circle" class="h-5 w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[11px] text-slate-500">Gagal</div>
+        <div class="text-sm font-bold">{{ stats.failed }}</div>
+      </div>
+    </div>
   </div>
 
-  <!-- TAB 1: GATEWAY WA -->
-  <div x-show="tab==='gateway'" class="grid gap-5 lg:grid-cols-2">
-    <div class="card space-y-4">
-      <div class="flex items-center justify-between gap-2">
+  <!-- Sleek Segmented Navigation Tabs -->
+  <div class="rounded-2xl border border-slate-200 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-900/80 overflow-x-auto">
+    <div class="flex gap-1 min-w-max">
+      <button type="button" @click="tab='gateway'; history.replaceState(null,'','#gateway')"
+              :class="tab==='gateway' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="plug-zap" class="h-4 w-4"></i>Gateway WA
+      </button>
+      <button type="button" @click="tab='template'; history.replaceState(null,'','#template')"
+              :class="tab==='template' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="message-square-text" class="h-4 w-4"></i>Template WA
+      </button>
+      <button type="button" @click="tab='broadcast'; history.replaceState(null,'','#broadcast')"
+              :class="tab==='broadcast' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="megaphone" class="h-4 w-4"></i>Broadcast &amp; Log
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= TAB 1: GATEWAY WA FONNTE ================= -->
+  <div x-show="tab==='gateway'" class="grid gap-5 lg:grid-cols-12">
+    <!-- Left: Full Fonnte API Configuration -->
+    <div class="card space-y-4 lg:col-span-7">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
         <div>
-          <h2 class="font-semibold">Konfigurasi Gateway Fonnte</h2>
-          <p class="text-xs text-slate-500">Token disimpan terenkripsi (Fernet) di database</p>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Pengaturan API Fonnte</h2>
+          <p class="text-xs text-slate-500">Token disimpan terenkripsi (Fernet) di SQLite — tidak pernah ditampilkan ulang</p>
         </div>
         <span class="badge {{ 'badge-green' if has_fonnte_token else 'badge-amber' }}">
           {{ 'Token Tersimpan' if has_fonnte_token else 'Token Kosong' }}
         </span>
       </div>
 
-      <form hx-post="/notifications/gateway" hx-swap="none" hx-indicator="#global-loader" class="space-y-3.5 text-sm">
+      <form hx-post="/notifications/gateway" hx-swap="none" hx-indicator="#global-loader" class="space-y-4 text-sm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div>
-          <label class="label">URL API Endpoint</label>
-          <input type="url" name="fonnte_api_url" value="{{ cfg.fonnte_api_url }}" class="input font-mono text-xs"
-                 placeholder="https://api.fonnte.com/send" required>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label">URL API Kirim Pesan (Send)</label>
+            <input type="url" name="fonnte_api_url" value="{{ cfg.fonnte_api_url }}" class="input font-mono text-xs"
+                   placeholder="https://api.fonnte.com/send" required>
+          </div>
+          <div>
+            <label class="label">URL API Status Device</label>
+            <input type="url" name="fonnte_device_url" value="{{ cfg.fonnte_device_url }}" class="input font-mono text-xs"
+                   placeholder="https://api.fonnte.com/device" required>
+          </div>
         </div>
 
         <div x-data="{ showTok: false }">
-          <label class="label">Token API Fonnte</label>
+          <label class="label">Token API Device Fonnte</label>
           <div class="relative">
             <input :type="showTok ? 'text' : 'password'" name="fonnte_token" class="input !pr-10 font-mono text-xs"
-                   placeholder="{{ '•••••••••••••••• (biarkan kosong jika tidak diubah)' if has_fonnte_token else 'Tempel Token Device dari dashboard Fonnte' }}"
+                   placeholder="{{ '•••••••••••••••• (kosongkan jika tidak ingin mengubah token)' if has_fonnte_token else 'Tempel Token Device dari dashboard.fonnte.com' }}"
                    autocomplete="off">
             <button type="button" @click="showTok = !showTok" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
               <span x-show="!showTok"><i data-lucide="eye" class="h-4 w-4"></i></span>
@@ -148,65 +234,123 @@
           {% endif %}
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-3">
           <div>
             <label class="label">Nomor WA Gateway Sendiri</label>
-            <input type="text" name="fonnte_gateway_phone" value="{{ cfg.fonnte_gateway_phone }}" class="input font-mono"
+            <input type="text" name="fonnte_gateway_phone" x-model="gatewayPhone" class="input font-mono"
                    placeholder="081234567890">
-            <p class="hint">Dipakai untuk tes koneksi ke nomor sendiri</p>
+            <p class="hint">Untuk tes koneksi cepat</p>
           </div>
           <div>
             <label class="label">Kode Negara</label>
             <input type="text" name="fonnte_country_code" value="{{ cfg.fonnte_country_code }}" class="input font-mono" placeholder="62">
+            <p class="hint">Indonesia: 62</p>
+          </div>
+          <div>
+            <label class="label">Jeda Anti-Ban (Detik)</label>
+            <input type="text" name="fonnte_delay" value="{{ cfg.fonnte_delay }}" class="input font-mono" placeholder="2-5">
+            <p class="hint">Contoh: 2-5 detik</p>
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan</button>
+        <!-- Auto-send toggles -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Notifikasi Otomatis Sistem</div>
+          <div class="grid gap-2 sm:grid-cols-2 text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="wa_auto_invoice" value="true" class="rounded" {{ 'checked' if cfg.wa_auto_invoice == 'true' }}>
+              <span>Kirim WA saat Tagihan Baru terbit</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="wa_auto_paid" value="true" class="rounded" {{ 'checked' if cfg.wa_auto_paid == 'true' }}>
+              <span>Kirim WA Bukti Lunas saat dibayar</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="wa_auto_reminder" value="true" class="rounded" {{ 'checked' if cfg.wa_auto_reminder == 'true' }}>
+              <span>Kirim WA Reminder Jatuh Tempo</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" name="wa_auto_suspend" value="true" class="rounded" {{ 'checked' if cfg.wa_auto_suspend == 'true' }}>
+              <span>Kirim WA saat Pelanggan Di-Isolir</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer sm:col-span-2">
+              <input type="checkbox" name="wa_auto_reactivate" value="true" class="rounded" {{ 'checked' if cfg.wa_auto_reactivate == 'true' }}>
+              <span>Kirim WA saat Layanan Aktif Kembali</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
+          <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Gateway</button>
         </div>
       </form>
     </div>
 
-    <!-- Tes Koneksi -->
-    <div class="card space-y-4">
-      <div>
-        <h2 class="font-semibold">Tes Koneksi Gateway</h2>
-        <p class="text-xs text-slate-500">Kirim pesan percobaan langsung ke nomor WA gateway sendiri atau nomor tujuan lain</p>
+    <!-- Right: Live Device Check + Test Connection -->
+    <div class="space-y-5 lg:col-span-5">
+      <!-- Check Device Status -->
+      <div class="card space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold text-slate-900 dark:text-white">Status Device Fonnte</h2>
+            <p class="text-xs text-slate-500">Cek koneksi WA, kuota pesan &amp; masa aktif device langsung dari API Fonnte</p>
+          </div>
+        </div>
+        <div id="device-status-result"></div>
+        <button type="button" class="btn btn-ghost w-full"
+                hx-post="/notifications/gateway/device-status" hx-target="#device-status-result" hx-indicator="#global-loader">
+          <i data-lucide="activity" class="h-4 w-4"></i>Cek Status Device
+        </button>
       </div>
 
-      <form hx-post="/notifications/gateway/test" hx-swap="none" hx-indicator="#global-loader" class="space-y-3.5 text-sm">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <!-- Test Send to Own Gateway Phone -->
+      <div class="card space-y-3.5">
         <div>
-          <label class="label">Nomor Tujuan Tes</label>
-          <input type="text" name="test_phone" value="{{ cfg.fonnte_gateway_phone }}" class="input font-mono"
-                 placeholder="081234567890 (otomatis pakai nomor gateway)" required>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Tes Koneksi (Kirim ke Nomor Sendiri)</h2>
+          <p class="text-xs text-slate-500">Uji pengiriman pesan live lewat Fonnte ke nomor WA gateway sendiri atau nomor uji coba</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
-          <div class="font-semibold mb-1">Isi pesan tes yang akan dikirim:</div>
-          <div class="font-mono whitespace-pre-line">[TES KONEKSI {{ brand.name }}]
-WhatsApp Gateway berhasil terhubung!</div>
-        </div>
-        <button type="submit" class="btn btn-primary">
-          <i data-lucide="send" class="h-4 w-4"></i>Tes Kirim WA
-        </button>
-      </form>
+        <form hx-post="/notifications/gateway/test" hx-swap="none" hx-indicator="#global-loader" class="space-y-3 text-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <label class="label">Nomor Tujuan Tes</label>
+            <input type="text" name="test_phone" :value="gatewayPhone" class="input font-mono"
+                   placeholder="081234567890" required>
+          </div>
+          <div>
+            <label class="label">Pesan Uji Coba (Opsional)</label>
+            <textarea name="test_message" rows="2" class="textarea text-xs"
+                      placeholder="Kosongkan untuk memakai pesan tes koneksi default"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-full">
+            <i data-lucide="send" class="h-4 w-4"></i>Tes Kirim WA
+          </button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <!-- TAB 2: TEMPLATE PESAN WA + LIVE PREVIEW -->
-  <div x-show="tab==='template'" x-cloak class="grid gap-5 lg:grid-cols-5">
-    <form hx-post="/notifications/templates" hx-swap="none" hx-indicator="#global-loader" class="card space-y-4 lg:col-span-3">
+  <!-- ================= TAB 2: TEMPLATE PESAN WA + LIVE PREVIEW ================= -->
+  <div x-show="tab==='template'" x-cloak class="grid gap-5 lg:grid-cols-12">
+    <form hx-post="/notifications/templates" hx-swap="none" hx-indicator="#global-loader" class="card space-y-4 lg:col-span-7">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold">Custom Semua Template Pesan WA</h2>
-        <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="save" class="h-3.5 w-3.5"></i>Simpan</button>
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Editor 8 Template Pesan WA</h2>
+          <p class="text-xs text-slate-500">Custom teks untuk setiap notifikasi pembayaran, nota, voucher &amp; layanan</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button type="button" @click="resetTpl()" class="btn btn-ghost btn-sm" title="Kembalikan template ini ke bawaan">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Reset
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="save" class="h-3.5 w-3.5"></i>Simpan</button>
+        </div>
       </div>
 
       <!-- Template selector pills -->
       <div class="flex flex-wrap gap-1.5">
         {% for key, lbl in [
           ('tpl_voucher', 'Voucher'),
-          ('tpl_paid', 'Lunas / Nota'),
+          ('tpl_paid', 'Bukti Lunas'),
           ('tpl_invoice', 'Tagihan Baru'),
           ('tpl_reminder', 'Reminder'),
           ('tpl_suspend', 'Isolir'),
@@ -215,25 +359,24 @@ WhatsApp Gateway berhasil terhubung!</div>
           ('tpl_maintenance', 'Maintenance')
         ] %}
         <button type="button" @click="activeTpl='{{ key }}'"
-                :class="activeTpl==='{{ key }}' ? 'bg-primary text-white border-primary' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent'"
+                :class="activeTpl==='{{ key }}' ? 'bg-primary text-white border-primary shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-slate-300'"
                 class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition">
           {{ lbl }}
         </button>
         {% endfor %}
       </div>
 
-      <!-- Hidden inputs so all 8 templates submit together -->
       {% for key in ['tpl_voucher','tpl_paid','tpl_invoice','tpl_reminder','tpl_suspend','tpl_reactivate','tpl_outage','tpl_maintenance'] %}
       <input type="hidden" name="{{ key }}" :value="tpls.{{ key }}">
       {% endfor %}
 
       <div>
-        <label class="label">Isi Template Pesan</label>
-        <textarea rows="6" class="textarea font-mono text-xs" x-model="tpls[activeTpl]"></textarea>
+        <label class="label">Isi Pesan Template</label>
+        <textarea rows="6" class="textarea font-mono text-xs leading-relaxed" x-model="tpls[activeTpl]"></textarea>
       </div>
 
       <div>
-        <div class="text-xs font-semibold text-slate-500 mb-1.5">Klik untuk sisipkan variabel:</div>
+        <div class="text-xs font-semibold text-slate-500 mb-1.5">Klik untuk sisipkan variabel otomatis:</div>
         <div class="flex flex-wrap gap-1">
           {% for v in ['{company}','{nama}','{paket}','{harga}','{durasi}','{kuota}','{username}','{password}','{berlaku}','{invoice}','{periode}','{total}','{sisa}','{nominal}','{tanggal}','{jatuh_tempo}','{pesan}'] %}
           <button type="button" @click="insertVar('{{ v }}')"
@@ -247,7 +390,7 @@ WhatsApp Gateway berhasil terhubung!</div>
       <div class="grid gap-3 sm:grid-cols-2 border-t border-slate-100 pt-3 dark:border-slate-800">
         <div>
           <label class="label">Jadwal Reminder (hari relatif tempo)</label>
-          <input type="text" name="reminder_days" value="{{ cfg.reminder_days }}" class="input" placeholder="-7,-3,-1,1,3">
+          <input type="text" name="reminder_days" value="{{ cfg.reminder_days }}" class="input font-mono text-xs" placeholder="-7,-3,-1,1,3">
         </div>
         <div>
           <label class="label">Jam Kirim Reminder (0-23)</label>
@@ -256,223 +399,111 @@ WhatsApp Gateway berhasil terhubung!</div>
       </div>
     </form>
 
-    <!-- Live WhatsApp Preview -->
-    <div class="card space-y-3 lg:col-span-2">
+    <!-- Live WhatsApp Chat Preview -->
+    <div class="card space-y-3 lg:col-span-5 flex flex-col">
       <div class="flex items-center justify-between">
         <h2 class="font-semibold">Live Preview WhatsApp</h2>
         <span class="badge badge-green">Real-time</span>
       </div>
-      <div class="rounded-2xl bg-[#ECE5DD] dark:bg-[#0B141A] p-4 min-h-[260px] flex flex-col justify-between">
-        <div class="ml-auto max-w-[92%] rounded-2xl rounded-tr-sm bg-[#DCF8C6] dark:bg-[#005C4B] px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 shadow-sm">
-          <div class="whitespace-pre-wrap break-words leading-relaxed" x-text="previewWa()"></div>
-          <div class="mt-1 text-right text-[10px] opacity-60">09:30 ✓✓</div>
+
+      <!-- Realistic WhatsApp phone mock -->
+      <div class="flex-1 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col">
+        <div class="flex items-center gap-2.5 bg-[#075E54] px-3.5 py-2.5 text-white">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold" x-text="(brandName || 'A').slice(0,1).toUpperCase()"></div>
+          <div class="min-w-0 leading-tight">
+            <div class="text-xs font-semibold truncate" x-text="brandName || 'ARS NET'"></div>
+            <div class="text-[10px] text-emerald-200">online · WhatsApp Gateway</div>
+          </div>
         </div>
-        <div class="mt-4 text-center text-[11px] text-slate-500">Contoh data otomatis terisi untuk pratinjau</div>
+        <div class="flex-1 bg-[#ECE5DD] dark:bg-[#0B141A] p-4 min-h-[220px] flex flex-col justify-between">
+          <div class="ml-auto max-w-[92%] rounded-2xl rounded-tr-sm bg-[#DCF8C6] dark:bg-[#005C4B] px-3.5 py-2.5 text-xs text-slate-900 dark:text-slate-100 shadow-sm">
+            <div class="whitespace-pre-wrap break-words leading-relaxed" x-text="previewWa()"></div>
+            <div class="mt-1 text-right text-[10px] text-sky-600 dark:text-sky-300">09:30 ✓✓</div>
+          </div>
+          <div class="mt-4 text-center text-[10px] text-slate-500">Data contoh terisi otomatis untuk pratinjau</div>
+        </div>
       </div>
+
+      <!-- Quick test-send this exact rendered template -->
+      <form hx-post="/notifications/gateway/test" hx-swap="none" hx-indicator="#global-loader" class="flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="test_phone" :value="gatewayPhone">
+        <input type="hidden" name="test_message" :value="previewWa()">
+        <button type="submit" class="btn btn-ghost btn-sm w-full" title="Kirim pratinjau template ini ke Nomor WA Gateway sendiri">
+          <i data-lucide="send" class="h-3.5 w-3.5"></i>Tes Kirim Template Ini ke Nomor Gateway
+        </button>
+      </form>
     </div>
   </div>
 
-  <!-- TAB 3: DESAIN VISUAL VOUCHER & KUITANSI + LIVE PREVIEW -->
-  <form x-show="tab==='desain'" x-cloak hx-post="/notifications/design" hx-swap="none" hx-indicator="#global-loader" class="space-y-5">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h2 class="font-semibold text-slate-900 dark:text-white">Desain Visual Voucher &amp; Kuitansi</h2>
-        <p class="text-xs text-slate-500">Atur tema, warna, lebar kertas, dan elemen yang tampil saat dicetak</p>
-      </div>
-      <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Desain</button>
-    </div>
-
-    <!-- 1. Voucher Visual Designer -->
-    <div class="grid gap-5 lg:grid-cols-5">
-      <div class="card space-y-3.5 lg:col-span-3 text-sm">
-        <h3 class="font-semibold flex items-center gap-2"><i data-lucide="ticket" class="h-4 w-4 text-primary"></i>Desain Kartu / Struk Voucher</h3>
-        <div class="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label class="label">Tema Kartu</label>
-            <select name="voucher_theme" x-model="vDesign.theme" class="select">
-              <option value="classic">Klasik Thermal (Putus-putus)</option>
-              <option value="modern">Modern Header Warna</option>
-              <option value="dark">Elegan Header Gelap</option>
-              <option value="minimal">Minimalis Hemat Kertas</option>
-            </select>
-          </div>
-          <div>
-            <label class="label">Warna Aksen</label>
-            <input type="color" name="voucher_accent_color" x-model="vDesign.color" class="input !h-10 !p-1 cursor-pointer">
-          </div>
-          <div>
-            <label class="label">Lebar Kertas</label>
-            <select name="voucher_width_mm" x-model="vDesign.width" class="select">
-              <option value="58">Thermal 58 mm</option>
-              <option value="80">Thermal 80 mm</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label class="label">Teks Header ({company} = nama usaha)</label>
-            <input type="text" name="voucher_header_text" x-model="vDesign.header" class="input">
-          </div>
-          <div>
-            <label class="label">Teks Footer</label>
-            <input type="text" name="voucher_footer_text" x-model="vDesign.footer" class="input">
-          </div>
-        </div>
-        <div class="flex flex-wrap gap-4 pt-1">
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="voucher_show_price" value="true" x-model="vDesign.price" class="rounded"><span>Tampil Harga</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="voucher_show_duration" value="true" x-model="vDesign.duration" class="rounded"><span>Tampil Durasi</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="voucher_show_quota" value="true" x-model="vDesign.quota" class="rounded"><span>Tampil Kuota</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="voucher_show_qr" value="true" x-model="vDesign.qr" class="rounded"><span>Tampil QR Code</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Voucher Live Preview -->
-      <div class="card flex flex-col items-center justify-center bg-slate-100/70 dark:bg-slate-900/60 lg:col-span-2">
-        <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Live Preview Voucher (<span x-text="vDesign.width"></span>mm)</div>
-        <div class="bg-white text-slate-900 shadow-lg transition-all overflow-hidden"
-             :style="{ width: vDesign.width === '80' ? '265px' : '215px', borderRadius: vDesign.theme === 'modern' || vDesign.theme === 'dark' ? '12px' : '4px', border: vDesign.theme === 'classic' ? '1.5px dashed #1e293b' : '1px solid #cbd5e1' }">
-          <div class="px-3 py-2 text-center font-bold text-xs"
-               :style="vDesign.theme === 'modern' ? { background: vDesign.color, color: '#fff' } : (vDesign.theme === 'dark' ? { background: '#0f172a', color: '#fff' } : { borderBottom: '1px dashed #94a3b8' })"
-               x-text="vHeaderPreview()"></div>
-          <div class="p-3 font-mono text-[11px] space-y-1.5">
-            <div x-show="vDesign.price" class="text-center text-sm font-bold" :style="{ color: vDesign.theme === 'classic' ? '#000' : vDesign.color }">Rp 5.000</div>
-            <div class="rounded bg-slate-100 px-2 py-1.5 text-center border border-slate-200">
-              <div class="text-[10px] text-slate-500">KODE / USER</div>
-              <div class="text-sm font-bold tracking-wider">ARS8X92K</div>
-              <div class="text-[10px] text-slate-600">Pass: ARS8X92K</div>
-            </div>
-            <div class="flex justify-between"><span>Profil</span><span class="font-semibold">hs-1hari</span></div>
-            <div x-show="vDesign.duration" class="flex justify-between"><span>Durasi</span><span class="font-semibold">1 hari</span></div>
-            <div x-show="vDesign.quota" class="flex justify-between"><span>Kuota</span><span class="font-semibold">5 GB</span></div>
-            <div x-show="vDesign.qr" class="pt-1 flex justify-center">
-              <div class="h-14 w-14 border-2 border-slate-800 rounded flex items-center justify-center text-[9px] font-bold">QR CODE</div>
-            </div>
-            <div class="pt-1 border-t border-dashed border-slate-300 text-center text-[9px] text-slate-500" x-text="vDesign.footer"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. Receipt / Kuitansi Visual Designer -->
-    <div class="grid gap-5 lg:grid-cols-5">
-      <div class="card space-y-3.5 lg:col-span-3 text-sm">
-        <h3 class="font-semibold flex items-center gap-2"><i data-lucide="receipt" class="h-4 w-4 text-primary"></i>Desain Kuitansi / Nota Pembayaran</h3>
-        <div class="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label class="label">Tema Kuitansi</label>
-            <select name="receipt_theme" x-model="rDesign.theme" class="select">
-              <option value="classic">Klasik Thermal</option>
-              <option value="modern">Modern Header Warna</option>
-              <option value="compact">Ringkas (Compact)</option>
-            </select>
-          </div>
-          <div>
-            <label class="label">Warna Aksen</label>
-            <input type="color" name="receipt_accent_color" x-model="rDesign.color" class="input !h-10 !p-1 cursor-pointer">
-          </div>
-          <div>
-            <label class="label">Lebar Kertas</label>
-            <select name="receipt_width_mm" x-model="rDesign.width" class="select">
-              <option value="58">Thermal 58 mm</option>
-              <option value="80">Thermal 80 mm</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label class="label">Judul Nota / Kuitansi</label>
-            <input type="text" name="receipt_title" x-model="rDesign.title" class="input">
-          </div>
-          <div>
-            <label class="label">Footer Kuitansi</label>
-            <input type="text" name="receipt_footer" x-model="rDesign.footer" class="input">
-          </div>
-        </div>
-        <div class="flex flex-wrap gap-4 pt-1">
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="receipt_show_address" value="true" x-model="rDesign.address" class="rounded"><span>Tampil Alamat</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="receipt_show_phone" value="true" x-model="rDesign.phone" class="rounded"><span>Tampil No. WA</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="receipt_show_qr" value="true" x-model="rDesign.qr" class="rounded"><span>Tampil QR Verifikasi</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Receipt Live Preview -->
-      <div class="card flex flex-col items-center justify-center bg-slate-100/70 dark:bg-slate-900/60 lg:col-span-2">
-        <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Live Preview Kuitansi (<span x-text="rDesign.width"></span>mm)</div>
-        <div class="bg-white text-slate-900 shadow-lg transition-all overflow-hidden"
-             :style="{ width: rDesign.width === '80' ? '265px' : '215px', borderRadius: rDesign.theme === 'modern' ? '10px' : '2px', border: '1px solid #cbd5e1' }">
-          <div class="px-3 py-2 text-center"
-               :style="rDesign.theme === 'modern' ? { background: rDesign.color, color: '#fff' } : { borderBottom: '1px dashed #334155' }">
-            <div class="font-bold text-xs" x-text="brandName || 'ARS NET'"></div>
-            <div x-show="rDesign.address && companyAddr" class="text-[9px] opacity-80" x-text="companyAddr"></div>
-            <div x-show="rDesign.phone && companyPhone" class="text-[9px] opacity-80" x-text="'WA: ' + companyPhone"></div>
-            <div class="text-[10px] font-semibold mt-0.5" x-text="rDesign.title"></div>
-          </div>
-          <div class="p-3 font-mono text-[10px] space-y-1">
-            <div class="flex justify-between"><span>No Trx</span><span class="font-bold">PAY-202611-01</span></div>
-            <div class="flex justify-between"><span>Pelanggan</span><span>Budi Santoso</span></div>
-            <div class="flex justify-between"><span>Metode</span><span>TUNAI</span></div>
-            <div class="border-t border-dashed border-slate-400 my-1.5"></div>
-            <div class="flex justify-between font-bold text-xs"><span>NOMINAL</span><span>Rp 150.000</span></div>
-            <div class="flex justify-between"><span>STATUS</span><span class="font-bold text-emerald-700">LUNAS</span></div>
-            <div x-show="rDesign.qr" class="pt-1.5 flex justify-center">
-              <div class="h-14 w-14 border-2 border-slate-800 rounded flex items-center justify-center text-[9px] font-bold">QR VERIF</div>
-            </div>
-            <div class="pt-1.5 border-t border-dashed border-slate-300 text-center text-[9px] text-slate-500" x-text="rDesign.footer"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </form>
-
-  <!-- TAB 4: BROADCAST & LOG -->
+  <!-- ================= TAB 3: BROADCAST, KIRIM MANUAL & LOG ================= -->
   <div x-show="tab==='broadcast'" x-cloak class="space-y-5">
-    <div class="card space-y-4">
-      <h2 class="font-semibold">Kirim Pengumuman (Broadcast)</h2>
-      <form hx-post="/notifications/broadcast" hx-swap="none" class="space-y-3">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid gap-5 lg:grid-cols-2">
+      <!-- Quick Manual Send -->
+      <div class="card space-y-3.5">
+        <h2 class="font-semibold">Kirim Pesan WA Manual</h2>
+        <form hx-post="/notifications/send-manual" hx-swap="none" hx-indicator="#global-loader" class="space-y-3 text-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <div>
-            <label class="label">Jenis Pengumuman</label>
-            <select name="kind" class="select">
-              <option value="outage">Pengumuman Gangguan</option>
-              <option value="maintenance">Notifikasi Maintenance</option>
-            </select>
+            <label class="label">Nomor WhatsApp Tujuan</label>
+            <input type="text" name="phone" class="input font-mono" placeholder="081234567890" required>
           </div>
-          <div class="sm:col-span-2">
+          <div>
             <label class="label">Isi Pesan</label>
-            <textarea name="message" rows="2" class="textarea" placeholder="Tulis info gangguan atau jadwal maintenance jaringan..." required></textarea>
+            <textarea name="message" rows="3" class="textarea" placeholder="Tulis pesan langsung ke pelanggan..." required></textarea>
           </div>
-        </div>
-        <button type="submit" class="btn btn-primary"><i data-lucide="megaphone" class="h-4 w-4"></i>Kirim Broadcast</button>
-      </form>
+          <button type="submit" class="btn btn-primary"><i data-lucide="send" class="h-4 w-4"></i>Kirim</button>
+        </form>
+      </div>
+
+      <!-- Broadcast Massal -->
+      <div class="card space-y-3.5">
+        <h2 class="font-semibold">Broadcast Massal</h2>
+        <form hx-post="/notifications/broadcast" hx-swap="none" hx-indicator="#global-loader" class="space-y-3 text-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="label">Target Penerima</label>
+              <select name="audience" class="select">
+                <option value="all">Semua Pelanggan Aktif</option>
+                <option value="unpaid">Pelanggan Menunggak Saja</option>
+              </select>
+            </div>
+            <div>
+              <label class="label">Template Prefix</label>
+              <select name="kind" class="select">
+                <option value="outage">Info Gangguan</option>
+                <option value="maintenance">Info Maintenance</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="label">Isi Pengumuman</label>
+            <textarea name="message" rows="3" class="textarea" placeholder="Tulis pengumuman gangguan, maintenance, atau himbauan..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary"><i data-lucide="megaphone" class="h-4 w-4"></i>Antrekan Broadcast</button>
+        </form>
+      </div>
     </div>
 
+    <!-- Queue & Logs -->
     <div class="grid gap-5 lg:grid-cols-2">
       <div class="card !p-0 overflow-hidden">
-        <div class="px-4 py-3.5 sm:px-5 font-semibold">Antrean Notifikasi ({{ jobs|length }})</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5 border-b border-slate-100 dark:border-slate-800">
+          <span class="font-semibold">Antrean Notifikasi ({{ jobs|length }})</span>
+          {% if stats.failed > 0 %}
+          <button class="btn btn-ghost btn-sm text-amber-500" hx-post="/notifications/retry-failed" hx-swap="none">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Retry Gagal
+          </button>
+          {% endif %}
+        </div>
         <div class="overflow-x-auto">
           <table class="table">
             <thead><tr><th>Tujuan</th><th>Tipe</th><th>Status</th><th>Coba</th></tr></thead>
             <tbody>
               {% for j in jobs %}
               <tr>
-                <td class="font-mono text-xs">{{ j.recipient }}<div class="text-slate-500 truncate max-w-[200px]">{{ j.message[:60] }}</div></td>
+                <td class="font-mono text-xs">{{ j.recipient }}<div class="text-slate-500 truncate max-w-[180px]">{{ j.message[:60] }}</div></td>
                 <td class="text-xs whitespace-nowrap">{{ j.template_code or '-' }}</td>
                 <td><span class="badge {{ 'badge-green' if j.status == 'sent' else ('badge-amber' if j.status == 'pending' else 'badge-red') }}">{{ j.status }}</span></td>
                 <td class="text-xs whitespace-nowrap">{{ j.attempts }}/{{ j.max_attempts }}</td>
@@ -486,7 +517,15 @@ WhatsApp Gateway berhasil terhubung!</div>
       </div>
 
       <div class="card !p-0 overflow-hidden">
-        <div class="px-4 py-3.5 sm:px-5 font-semibold">Log Pengiriman Terakhir</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5 border-b border-slate-100 dark:border-slate-800">
+          <span class="font-semibold">Log Pengiriman ({{ logs|length }})</span>
+          {% if logs %}
+          <button class="btn btn-ghost btn-sm text-rose-500" hx-post="/notifications/clear-logs" hx-swap="none"
+                  hx-confirm="Bersihkan seluruh riwayat log pengiriman notifikasi?">
+            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Hapus Log
+          </button>
+          {% endif %}
+        </div>
         <div class="overflow-x-auto">
           <table class="table">
             <thead><tr><th>Waktu</th><th>Tujuan</th><th>Status</th><th>Respon</th></tr></thead>

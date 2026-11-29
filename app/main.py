@@ -22,12 +22,14 @@ from app.routers import (
     bindings,
     customers,
     dashboard,
+    design_studio,
     invoices,
     notifications,
     packages,
     printing,
     routers_mikrotik,
     system_admin,
+    topology,
     vouchers,
 )
 from app.tasks.scheduler import start_scheduler, stop_scheduler
@@ -73,7 +75,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         if request.url.path.startswith(
-            ("/customers", "/packages", "/routers", "/vouchers", "/bindings", "/invoices", "/notifications", "/ai-telegram", "/settings", "/backups", "/audit", "/profile", "/search", "/dashboard")
+            ("/customers", "/packages", "/routers", "/topology", "/vouchers", "/bindings", "/invoices", "/notifications", "/design-studio", "/ai-telegram", "/settings", "/backups", "/audit", "/profile", "/search", "/dashboard")
         ) or request.url.path == "/":
             response.headers.setdefault("Cache-Control", "no-store")
         return response
@@ -95,11 +97,13 @@ def create_app() -> FastAPI:
         customers.router,
         packages.router,
         routers_mikrotik.router,
+        topology.router,
         vouchers.router,
         bindings.router,
         invoices.router,
         invoices.webhook_router,
         notifications.router,
+        design_studio.router,
         ai_telegram.router,
         ai_telegram.tg_webhook_router,
         printing.router,

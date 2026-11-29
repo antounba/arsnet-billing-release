@@ -2,23 +2,369 @@
 {% from "partials/_macros.html" import page_tip %}
 {% block title %}Telegram Bot &amp; AI Agent{% endblock %}
 {% block content %}
-<div class="space-y-5">
+<script id="tg-init-data" type="application/json">
+{{ {
+  "adminChatId": cfg.telegram_admin_chat_id,
+  "webhookUrl": default_webhook
+}|tojson }}
+</script>
+<script>
+  window.tgStudio = function () {
+    const raw = document.getElementById('tg-init-data');
+    const init = raw ? JSON.parse(raw.textContent) : {};
+    const h = window.location.hash;
+    const startTab = (h === '#menu' ? 'menu' : (h === '#whitelist' ? 'whitelist' : (h === '#konsol' ? 'konsol' : 'bot')));
+    return {
+      tab: startTab,
+      adminChatId: init.adminChatId || '',
+      webhookUrl: init.webhookUrl || ''
+    };
+  };
+</script>
+
+<div class="space-y-5" x-data="tgStudio()">
+  <!-- Header -->
   <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
       <div class="flex flex-wrap items-center gap-2">
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Telegram &amp; AI Agent</h1>
-        {{ page_tip('Ketik perintah bahasa alami di Konsol AI (misal cek router, cek pelanggan menunggak, buat voucher). Perintah berisiko seperti suspend selalu memerlukan persetujuan Admin.', 'Tips Telegram & AI') }}
-        <span class="badge {{ 'badge-green' if tg_configured else 'badge-amber' }}">Telegram {{ 'Live' if tg_configured else 'Simulasi' }}</span>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Telegram Bot &amp; AI Agent</h1>
+        {{ page_tip('1) Buat bot di @BotFather untuk mendapatkan Token Bot, lalu masukkan Token & Telegram User ID Anda di tab Bot & Koneksi.\n2) Klik Cek Bot, Sync Menu, lalu Tes Kirim untuk mencoba tombol interaktif langsung di Telegram Anda.\n3) Di tab Menu & Simulasi, Anda bisa klik langsung tombol Online, Offline, Tunggakan, Lunas, dll. untuk melihat respon bot secara real-time.', 'Tips Telegram Bot') }}
+        <span class="badge {{ 'badge-green' if tg_configured else 'badge-amber' }}">
+          {% if tg_configured %}<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Bot Live{% else %}Belum Live{% endif %}
+        </span>
         <span class="badge {{ 'badge-green' if llm_configured else 'badge-blue' }}">AI {{ 'LLM API' if llm_configured else 'Rule-Based' }}</span>
       </div>
-      <p class="text-xs sm:text-sm text-slate-500">Otomatisasi operasional berbasis Function Whitelist</p>
+      <p class="text-xs sm:text-sm text-slate-500">Pengaturan Token BotFather, Whitelist ID, Menu Interaktif (Online/Offline/Tunggakan/Lunas) &amp; AI Agent</p>
     </div>
   </div>
 
-  <div class="grid gap-6 lg:grid-cols-2">
+  <!-- 4 Compact KPI Cards -->
+  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon {{ 'bg-emerald-500/15 text-emerald-500' if has_tg_token else 'bg-amber-500/15 text-amber-500' }} !h-10 !w-10 shrink-0">
+        <i data-lucide="bot" class="h-5 w-5"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[11px] text-slate-500">Token Bot</div>
+        <div class="text-sm font-bold truncate">{{ 'Tersimpan' if has_tg_token else 'Belum Diatur' }}</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-sky-500/15 text-sky-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="users" class="h-5 w-5"></i>
+      </div>
+      <div>
+        <div class="text-[11px] text-slate-500">Whitelist ID</div>
+        <div class="text-sm font-bold">{{ tg_users|length }} User</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-amber-500/15 text-amber-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="shield-alert" class="h-5 w-5"></i>
+      </div>
+      <div>
+        <div class="text-[11px] text-slate-500">Butuh Approval</div>
+        <div class="text-sm font-bold">{{ pending|length }}</div>
+      </div>
+    </div>
+    <div class="card !p-3.5 flex items-center gap-3">
+      <div class="stat-icon bg-violet-500/15 text-violet-500 !h-10 !w-10 shrink-0">
+        <i data-lucide="terminal" class="h-5 w-5"></i>
+      </div>
+      <div>
+        <div class="text-[11px] text-slate-500">Riwayat Perintah</div>
+        <div class="text-sm font-bold">{{ ai_logs|length }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modern Scrollable Navigation Tabs -->
+  <div class="rounded-2xl border border-slate-200 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-900/80 overflow-x-auto">
+    <div class="flex gap-1 min-w-max">
+      <button type="button" @click="tab='bot'; history.replaceState(null,'','#bot')"
+              :class="tab==='bot' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="key-round" class="h-4 w-4"></i>Bot &amp; Koneksi
+      </button>
+      <button type="button" @click="tab='menu'; history.replaceState(null,'','#menu')"
+              :class="tab==='menu' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="layout-grid" class="h-4 w-4"></i>Menu &amp; Simulasi
+      </button>
+      <button type="button" @click="tab='whitelist'; history.replaceState(null,'','#whitelist')"
+              :class="tab==='whitelist' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="user-check" class="h-4 w-4"></i>Whitelist ID
+      </button>
+      <button type="button" @click="tab='konsol'; history.replaceState(null,'','#konsol')"
+              :class="tab==='konsol' ? 'bg-primary text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'"
+              class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition">
+        <i data-lucide="bot" class="h-4 w-4"></i>Konsol AI &amp; Log
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= TAB 1: BOT & KONEKSI ================= -->
+  <div x-show="tab==='bot'" class="grid gap-5 lg:grid-cols-12">
+    <!-- Left: Token & Webhook Form -->
+    <div class="card space-y-4 lg:col-span-7 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Token Bot Telegram (@BotFather)</h2>
+          <p class="text-xs text-slate-500">Token disimpan terenkripsi (Fernet) di SQLite — langsung aktif tanpa edit .env</p>
+        </div>
+        <span class="badge {{ 'badge-green' if has_tg_token else 'badge-amber' }}">
+          {{ 'Token Tersimpan' if has_tg_token else 'Token Kosong' }}
+        </span>
+      </div>
+
+      <form hx-post="/ai-telegram/bot/config" hx-swap="none" hx-indicator="#global-loader" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div x-data="{ showTok: false }">
+          <label class="label">Bot Token dari @BotFather</label>
+          <div class="relative">
+            <input :type="showTok ? 'text' : 'password'" name="telegram_bot_token" class="input !pr-10 font-mono text-xs"
+                   placeholder="{{ '•••••••••••••••• (biarkan kosong jika tidak diubah)' if has_tg_token else 'Contoh: 1234567890:AAHxxxxxxxxxxxxxxxxxxxxxxxx' }}"
+                   autocomplete="off">
+            <button type="button" @click="showTok = !showTok" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
+              <span x-show="!showTok"><i data-lucide="eye" class="h-4 w-4"></i></span>
+              <span x-show="showTok" x-cloak><i data-lucide="eye-off" class="h-4 w-4"></i></span>
+            </button>
+          </div>
+          {% if has_tg_token %}
+          <label class="mt-2 inline-flex items-center gap-2 text-xs text-rose-500 cursor-pointer">
+            <input type="checkbox" name="clear_token" value="true" class="rounded">
+            <span>Hapus token tersimpan</span>
+          </label>
+          {% endif %}
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="label">Telegram User ID Admin Utama</label>
+            <input type="text" name="telegram_admin_chat_id" x-model="adminChatId" class="input font-mono"
+                   placeholder="Contoh: 123456789 (cek di @userinfobot)">
+            <p class="hint">Otomatis ditambahkan ke Whitelist Admin</p>
+          </div>
+          <div x-data="{ showSec: false }">
+            <label class="label">Webhook Secret Token (Opsional)</label>
+            <div class="relative">
+              <input :type="showSec ? 'text' : 'password'" name="telegram_webhook_secret" class="input !pr-10 font-mono text-xs"
+                     placeholder="{{ '•••••• (tersimpan)' if has_tg_secret else 'Acak aman (opsional)' }}">
+              <button type="button" @click="showSec = !showSec" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-600">
+                <span x-show="!showSec"><i data-lucide="eye" class="h-4 w-4"></i></span>
+                <span x-show="showSec" x-cloak><i data-lucide="eye-off" class="h-4 w-4"></i></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="label">URL Webhook Publik (HTTPS)</label>
+          <input type="url" name="telegram_webhook_url" x-model="webhookUrl" class="input font-mono text-xs"
+                 placeholder="https://billing.domainanda.com/api/webhooks/telegram">
+          <p class="hint">Diperlukan agar bot bisa membalas perintah langsung (gunakan domain Cloudflare Tunnel HTTPS)</p>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
+          <button type="submit" class="btn btn-primary"><i data-lucide="save" class="h-4 w-4"></i>Simpan Pengaturan</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Right: Live Check, Webhook & Test Send -->
+    <div class="space-y-5 lg:col-span-5">
+      <div class="card space-y-3">
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Koneksi &amp; Registrasi Bot</h2>
+          <p class="text-xs text-slate-500">Verifikasi token, daftarkan webhook HTTPS, dan sinkronkan tombol Menu resmi Telegram</p>
+        </div>
+        <div id="tg-bot-status"></div>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <button type="button" class="btn btn-ghost btn-sm"
+                  hx-post="/ai-telegram/bot/check" hx-target="#tg-bot-status" hx-indicator="#global-loader">
+            <i data-lucide="activity" class="h-3.5 w-3.5"></i>Cek Bot (getMe)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm"
+                  hx-post="/ai-telegram/bot/sync-commands" hx-swap="none" hx-indicator="#global-loader">
+            <i data-lucide="list-checks" class="h-3.5 w-3.5"></i>Sync Menu Bot
+          </button>
+        </div>
+        <form hx-post="/ai-telegram/bot/set-webhook" hx-swap="none" hx-indicator="#global-loader">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="telegram_webhook_url" :value="webhookUrl">
+          <button type="submit" class="btn btn-ghost btn-sm w-full">
+            <i data-lucide="webhook" class="h-3.5 w-3.5"></i>Aktifkan Webhook Otomatis
+          </button>
+        </form>
+      </div>
+
+      <!-- Test Send Menu -->
+      <div class="card space-y-3">
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-white">Tes Kirim Menu ke Telegram</h2>
+          <p class="text-xs text-slate-500">Kirim pesan tes beserta tombol menu interaktif langsung ke Telegram Anda</p>
+        </div>
+        <form hx-post="/ai-telegram/bot/test" hx-swap="none" hx-indicator="#global-loader" class="space-y-3 text-sm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div>
+            <label class="label">Telegram User ID Tujuan</label>
+            <input type="text" name="chat_id" :value="adminChatId" class="input font-mono" placeholder="Contoh: 123456789" required>
+          </div>
+          <button type="submit" class="btn btn-primary w-full">
+            <i data-lucide="send" class="h-4 w-4"></i>Kirim Tes &amp; Menu Bot
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 2: MENU & SIMULASI INTERAKTIF ================= -->
+  <div x-show="tab==='menu'" x-cloak class="grid gap-5 lg:grid-cols-12">
+    <!-- Left: Command Catalog -->
+    <div class="card space-y-3 lg:col-span-6">
+      <div>
+        <h2 class="font-semibold text-slate-900 dark:text-white">Daftar Lengkap Perintah Menu Bot</h2>
+        <p class="text-xs text-slate-500">Klik tombol <b>Coba</b> pada perintah mana saja untuk melihat respon live dari database</p>
+      </div>
+      <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for c in bot_commands %}
+        <div class="flex items-center justify-between gap-2 py-2.5">
+          <div class="min-w-0">
+            <div class="font-mono text-xs font-bold text-primary">/{{ c.command }}</div>
+            <div class="text-xs text-slate-500">{{ c.description }}</div>
+          </div>
+          <form hx-post="/ai-telegram/bot/preview-cmd" hx-target="#tg-sim-output" hx-indicator="#global-loader" class="shrink-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="cmd" value="/{{ c.command }}">
+            <button type="submit" class="btn btn-ghost btn-sm">Coba</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right: Interactive Telegram Chat Preview -->
+    <div class="card space-y-3 lg:col-span-6 flex flex-col">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-slate-900 dark:text-white">Simulasi Chat &amp; Tombol Menu Telegram</h2>
+        <span class="badge badge-blue">Interaktif</span>
+      </div>
+
+      <div class="flex-1 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col">
+        <!-- Telegram Header -->
+        <div class="flex items-center gap-2.5 bg-[#2AABEE] px-4 py-2.5 text-white">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold">🤖</div>
+          <div class="min-w-0 leading-tight">
+            <div class="text-xs font-bold truncate">{{ brand.app_title }} Bot</div>
+            <div class="text-[10px] text-sky-100">bot · menu admin interaktif</div>
+          </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div id="tg-sim-output" class="flex-1 bg-slate-100 dark:bg-slate-950 p-4 min-h-[220px] max-h-[340px] overflow-y-auto space-y-2">
+          <div class="mr-auto max-w-[92%] rounded-2xl rounded-tl-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-200 shadow-sm">
+            🤖 Halo Admin! Klik tombol menu di bawah untuk langsung melihat data <b>Online, Offline, Tunggakan, Lunas, Pendapatan, atau Router</b> secara real-time.
+          </div>
+        </div>
+
+        <!-- Clickable Inline Keyboard Mockup -->
+        <div class="border-t border-slate-200 bg-white/90 p-2.5 dark:border-slate-800 dark:bg-slate-900">
+          <div class="grid grid-cols-2 gap-1.5">
+            {% for label, cmd in [
+              ('🟢 Alat Online', '/online'),
+              ('🔴 Alat Offline', '/offline'),
+              ('🗺️ Semua Map', '/topologi'),
+              ('🔄 Scan Alat', '/scan'),
+              ('⏳ Tunggakan', '/tunggakan'),
+              ('✅ Sudah Lunas', '/lunas'),
+              ('📡 Status Router', '/router'),
+              ('💰 Pendapatan', '/pendapatan'),
+              ('📊 Dashboard', '/dashboard'),
+              ('🎫 Stok Voucher', '/voucher')
+            ] %}
+            <form hx-post="/ai-telegram/bot/preview-cmd" hx-target="#tg-sim-output" hx-indicator="#global-loader">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="cmd" value="{{ cmd }}">
+              <button type="submit" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-sky-400 hover:bg-sky-500/10 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                {{ label }}
+              </button>
+            </form>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 3: WHITELIST USER ID ================= -->
+  <div x-show="tab==='whitelist'" x-cloak class="grid gap-5 lg:grid-cols-12">
+    <div class="card space-y-4 lg:col-span-5 text-sm">
+      <div>
+        <h2 class="font-semibold text-slate-900 dark:text-white">Tambah Telegram User ID</h2>
+        <p class="text-xs text-slate-500">Hanya User ID yang terdaftar di sini yang diizinkan mengakses bot (cek ID Anda di <b>@userinfobot</b>).</p>
+      </div>
+      <form hx-post="/ai-telegram/telegram-users" hx-swap="none" hx-indicator="#global-loader" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div>
+          <label class="label">Telegram User ID (Angka) *</label>
+          <input type="number" name="telegram_user_id" class="input font-mono" placeholder="Contoh: 123456789" required>
+        </div>
+        <div>
+          <label class="label">Nama Lengkap</label>
+          <input type="text" name="full_name" class="input" placeholder="Nama admin atau pelanggan">
+        </div>
+        <div>
+          <label class="label">Role Akses</label>
+          <select name="role" class="select">
+            <option value="admin">Admin (Menu Penuh + Alert Offline)</option>
+            <option value="customer">Pelanggan (Cek Tagihan &amp; Status)</option>
+          </select>
+        </div>
+        <div>
+          <label class="label">Tautkan Pelanggan (khusus role Pelanggan)</label>
+          <select name="customer_id" class="select">
+            <option value="">-- Tidak ditautkan --</option>
+            {% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} - {{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-full"><i data-lucide="user-plus" class="h-4 w-4"></i>Tambah ke Whitelist</button>
+      </form>
+    </div>
+
+    <div class="card !p-0 overflow-hidden lg:col-span-7">
+      <div class="px-4 py-3.5 sm:px-5 font-semibold border-b border-slate-100 dark:border-slate-800">Daftar Telegram ID Terdaftar ({{ tg_users|length }})</div>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Telegram ID</th><th>Nama</th><th>Role</th><th class="text-right">Aksi</th></tr></thead>
+          <tbody>
+            {% for t in tg_users %}
+            <tr>
+              <td class="font-mono text-xs font-bold whitespace-nowrap">{{ t.telegram_user_id }}</td>
+              <td class="text-sm">{{ t.full_name or t.telegram_username or '-' }}</td>
+              <td><span class="badge {{ 'badge-purple' if t.role == 'admin' else 'badge-blue' }}">{{ t.role|upper }}</span></td>
+              <td class="text-right">
+                <button class="icon-btn text-rose-500" title="Hapus" hx-post="/ai-telegram/telegram-users/{{ t.id }}/delete" hx-swap="none"
+                        hx-confirm="Hapus Telegram ID {{ t.telegram_user_id }} dari whitelist?">
+                  <i data-lucide="trash-2" class="h-4 w-4"></i>
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center py-8 text-xs text-slate-500">Belum ada Telegram ID terdaftar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 4: KONSOL AI & LOG ================= -->
+  <div x-show="tab==='konsol'" x-cloak class="space-y-5">
     <div class="card space-y-4">
       <h2 class="font-semibold">Konsol AI Agent (Admin)</h2>
-      <form hx-post="/ai-telegram/command" hx-swap="none" class="space-y-3">
+      <form hx-post="/ai-telegram/command" hx-swap="none" hx-indicator="#global-loader" class="space-y-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <textarea name="command" rows="3" class="textarea" placeholder='Contoh: "Cek router utama", "Berapa pelanggan yang belum membayar?", "Buat 5 voucher paket 1 hari", "Jalankan suspend pelanggan RTN-00001"' required></textarea>
         <button type="submit" class="btn btn-primary"><i data-lucide="bot" class="h-4 w-4"></i>Jalankan Perintah AI</button>
@@ -30,9 +376,9 @@
         {% for p in pending %}
         <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm space-y-2">
           <div class="font-semibold">{{ p.function_name }} · <span class="font-normal text-slate-500">{{ p.command_text }}</span></div>
-          <div class="font-mono text-xs text-slate-500">{{ p.parameters_json }}</div>
+          <div class="font-mono text-xs text-slate-500 break-all">{{ p.parameters_json }}</div>
           <div class="flex gap-2">
-            <button class="btn btn-primary btn-sm" hx-post="/ai-telegram/logs/{{ p.id }}/approve" hx-swap="none">Setujui &amp; Eksekusi</button>
+            <button class="btn btn-primary btn-sm" hx-post="/ai-telegram/logs/{{ p.id }}/approve" hx-swap="none">Setujui</button>
             <button class="btn btn-danger btn-sm" hx-post="/ai-telegram/logs/{{ p.id }}/reject" hx-swap="none">Tolak</button>
           </div>
         </div>
@@ -41,67 +387,27 @@
       {% endif %}
     </div>
 
-    <div class="card space-y-4">
-      <h2 class="font-semibold">Whitelist Telegram User ID</h2>
-      <form hx-post="/ai-telegram/telegram-users" hx-swap="none" class="grid gap-3 sm:grid-cols-2">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="number" name="telegram_user_id" class="input" placeholder="Telegram User ID (angka)" required>
-        <input type="text" name="full_name" class="input" placeholder="Nama">
-        <select name="role" class="select">
-          <option value="admin">Admin</option>
-          <option value="customer">Pelanggan</option>
-        </select>
-        <select name="customer_id" class="select">
-          <option value="">-- Tautkan Pelanggan (jika role pelanggan) --</option>
-          {% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} - {{ c.name }}</option>{% endfor %}
-        </select>
-        <button type="submit" class="btn btn-primary sm:col-span-2"><i data-lucide="user-plus" class="h-4 w-4"></i>Tambah ID</button>
-      </form>
-
+    <div class="card !p-0 overflow-hidden">
+      <div class="px-4 py-3.5 sm:px-5 font-semibold border-b border-slate-100 dark:border-slate-800">Riwayat Perintah AI Agent</div>
       <div class="overflow-x-auto">
         <table class="table">
-          <thead><tr><th>Telegram ID</th><th>Nama</th><th>Role</th><th></th></tr></thead>
+          <thead><tr><th>Waktu</th><th>Channel</th><th>Perintah</th><th>Fungsi</th><th>Status</th><th>Hasil</th></tr></thead>
           <tbody>
-            {% for t in tg_users %}
+            {% for l in ai_logs %}
             <tr>
-              <td class="font-mono text-xs whitespace-nowrap">{{ t.telegram_user_id }}</td>
-              <td class="text-sm">{{ t.full_name or t.telegram_username or '-' }}</td>
-              <td><span class="badge {{ 'badge-purple' if t.role == 'admin' else 'badge-blue' }}">{{ t.role|upper }}</span></td>
-              <td class="text-right">
-                <button class="icon-btn text-rose-500" hx-post="/ai-telegram/telegram-users/{{ t.id }}/delete" hx-swap="none">
-                  <i data-lucide="trash-2" class="h-4 w-4"></i>
-                </button>
-              </td>
+              <td class="text-xs text-slate-500 whitespace-nowrap">{{ l.created_at|datetime }}</td>
+              <td><span class="badge badge-gray">{{ l.channel }}</span></td>
+              <td class="text-xs min-w-[160px] max-w-xs">{{ l.command_text }}</td>
+              <td class="font-mono text-xs whitespace-nowrap">{{ l.function_name or '-' }}</td>
+              <td><span class="badge {{ 'badge-green' if 'executed' in l.status else ('badge-amber' if l.status == 'pending_approval' else 'badge-red') }}">{{ l.status }}</span></td>
+              <td class="text-xs whitespace-pre-line min-w-[180px]">{{ l.result_text }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="text-center text-xs text-slate-500">Belum ada Telegram ID terdaftar.</td></tr>
+            <tr><td colspan="6" class="text-center py-8 text-slate-500">Belum ada log perintah AI.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </div>
-  </div>
-
-  <div class="card !p-0 overflow-hidden">
-    <div class="px-4 py-3.5 sm:px-5 font-semibold">Riwayat Perintah AI Agent</div>
-    <div class="overflow-x-auto">
-      <table class="table">
-        <thead><tr><th>Waktu</th><th>Channel</th><th>Perintah</th><th>Fungsi</th><th>Status</th><th>Hasil</th></tr></thead>
-        <tbody>
-          {% for l in ai_logs %}
-          <tr>
-            <td class="text-xs text-slate-500 whitespace-nowrap">{{ l.created_at|datetime }}</td>
-            <td><span class="badge badge-gray">{{ l.channel }}</span></td>
-            <td class="text-xs min-w-[160px] max-w-xs">{{ l.command_text }}</td>
-            <td class="font-mono text-xs whitespace-nowrap">{{ l.function_name or '-' }}</td>
-            <td><span class="badge {{ 'badge-green' if 'executed' in l.status else ('badge-amber' if l.status == 'pending_approval' else 'badge-red') }}">{{ l.status }}</span></td>
-            <td class="text-xs whitespace-pre-line min-w-[180px]">{{ l.result_text }}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="6" class="text-center text-slate-500">Belum ada log perintah AI.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
     </div>
   </div>
 </div>

@@ -3,50 +3,173 @@
 <head>
   <meta charset="utf-8">
   <title>Cetak Voucher Thermal</title>
+  {% set scale = (design.font_scale or 100) / 100.0 %}
+  {% set base_fs = (12 if width_mm == 58 else 13) * scale %}
   <style>
-    @page { size: {{ width_mm }}mm auto; margin: 2mm; }
-    body { font-family: 'Courier New', monospace; width: {{ width_mm }}mm; margin: 0 auto; padding: 4px; font-size: {{ 11 if width_mm == 58 else 12 }}px; color: #000; }
+    @page { size: {{ width_mm }}mm auto; margin: 1.5mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, 'Segoe UI', sans-serif;
+      width: {{ width_mm }}mm;
+      margin: 0 auto;
+      padding: 3px;
+      font-size: {{ '%.1f'|format(base_fs) }}px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #000000;
+      background: #ffffff;
+    }
     .card {
-      margin-bottom: 10px; page-break-inside: avoid; overflow: hidden;
-      {% if design.theme == 'classic' %}border: 1.5px dashed #000; border-radius: 3px;
-      {% elif design.theme == 'minimal' %}border: 1px solid #999; border-radius: 2px;
-      {% else %}border: 1px solid #cbd5e1; border-radius: 8px;{% endif %}
+      margin-bottom: 10px;
+      page-break-inside: avoid;
+      overflow: hidden;
+      background: #ffffff;
+      {% if design.theme == 'classic' %}border: 2px dashed #000000; border-radius: 2px;
+      {% elif design.theme == 'minimal' %}border: 1.5px solid #000000; border-radius: 2px;
+      {% else %}border: 2px solid #000000; border-radius: 6px;{% endif %}
     }
     .hdr {
-      padding: 6px; text-align: center; font-weight: bold; font-size: 12px;
-      {% if design.theme == 'modern' %}background: {{ design.color }}; color: #fff;
-      {% elif design.theme == 'dark' %}background: #0f172a; color: #fff;
-      {% else %}border-bottom: 1px dashed #666;{% endif %}
+      padding: 7px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 900;
+      font-size: {{ '%.1f'|format((14 if width_mm == 58 else 15) * scale) }}px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      {% if design.theme == 'modern' %}background: {{ design.color }}; color: #ffffff; border-bottom: 2px solid #000000;
+      {% elif design.theme == 'dark' %}background: #000000; color: #ffffff;
+      {% else %}background: #ffffff; color: #000000; border-bottom: 2px dashed #000000;{% endif %}
     }
-    .body { padding: 6px 8px; }
+    .hdr-title { flex: 1; text-align: {{ 'left' if (design.show_price and design.price_pos == 'top_right') else design.header_align }}; }
+    .body { padding: {{ design.pad_top }}px {{ design.pad_x }}px 8px; }
     .center { text-align: center; }
-    .bold { font-weight: bold; }
-    .price { text-align: center; font-size: 14px; font-weight: bold; margin: 4px 0; {% if design.theme != 'classic' %}color: {{ design.color }};{% endif %} }
-    .codebox { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px; text-align: center; margin: 5px 0; }
-    .row { display: flex; justify-content: space-between; margin: 2px 0; }
-    img.qr { width: 84px; height: 84px; display: block; margin: 6px auto 2px; }
-    .ftr { border-top: 1px dashed #999; margin-top: 6px; padding-top: 4px; text-align: center; font-size: 9px; color: #444; }
-    @media print { .no-print { display: none; } body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    .bold { font-weight: 900; }
+    .price {
+      text-align: center;
+      font-size: {{ '%.1f'|format((17 if width_mm == 58 else 19) * scale) }}px;
+      font-weight: 900;
+      margin: 2px 0 6px;
+      color: #000000;
+    }
+    .flex-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .codebox {
+      flex: 1;
+      background: #ffffff;
+      border: 2px solid #000000;
+      border-radius: 4px;
+      padding: 6px 4px;
+      text-align: center;
+      margin: 4px 0;
+    }
+    .code-label { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: #000000; text-transform: uppercase; }
+    .code-main {
+      font-family: Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+      font-size: {{ '%.1f'|format((18 if width_mm == 58 else 20) * scale) }}px;
+      font-weight: 900;
+      letter-spacing: 1.3px;
+      color: #000000;
+      margin: 2px 0;
+      word-break: break-all;
+    }
+    .code-pass {
+      font-family: Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+      font-size: {{ '%.1f'|format((12 if width_mm == 58 else 13) * scale) }}px;
+      font-weight: 800;
+      color: #000000;
+    }
+    .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; margin: 2.5px 0; color: #000000; }
+    .row .val { font-weight: 800; text-align: right; }
+    img.qr {
+      width: {{ design.qr_size }}px;
+      height: {{ design.qr_size }}px;
+      display: block;
+      margin: 6px auto 2px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    img.qr-side {
+      width: {{ design.qr_size if design.qr_size <= 82 else 82 }}px;
+      height: {{ design.qr_size if design.qr_size <= 82 else 82 }}px;
+      flex-shrink: 0;
+      margin-top: 4px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .ftr {
+      border-top: 1.5px dashed #000000;
+      margin-top: 6px;
+      padding-top: 5px;
+      text-align: center;
+      font-size: {{ '%.1f'|format(11 * scale) }}px;
+      font-weight: 700;
+      color: #000000;
+    }
+    @media print {
+      .no-print { display: none; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
   <div class="no-print center" style="margin-bottom:10px">
-    <button onclick="window.print()" style="padding:6px 14px;font-weight:bold;cursor:pointer">Cetak {{ vouchers|length }} Voucher ({{ width_mm }}mm)</button>
+    <button onclick="window.print()" style="padding:8px 16px;font-weight:800;font-size:13px;cursor:pointer;border:2px solid #000;background:#fff;border-radius:6px">
+      Cetak {{ vouchers|length }} Voucher ({{ width_mm }}mm)
+    </button>
   </div>
   {% for v in vouchers %}
+  {% set pwd = reveal_password(v) %}
   <div class="card">
-    <div class="hdr">{{ design.header }}</div>
+    <div class="hdr">
+      <div class="hdr-title">{{ design.header }}</div>
+      {% if design.show_price and design.price_pos == 'top_right' %}
+      <div style="white-space:nowrap">{{ v.price|rupiah }}</div>
+      {% endif %}
+    </div>
     <div class="body">
-      {% if design.show_price %}<div class="price">{{ v.price|rupiah }}</div>{% endif %}
-      <div class="codebox">
-        <div style="font-size:9px;color:#555">KODE / USERNAME</div>
-        <div class="bold" style="font-size:14px;letter-spacing:1px">{{ v.username }}</div>
-        <div style="font-size:10px">Pass: <span class="bold">{{ reveal_password(v) }}</span></div>
+      {% if design.layout == 'qr_top_right' %}
+      <div class="flex-row">
+        <div style="flex:1;min-width:0">
+          {% if design.show_price and design.price_pos == 'top_center' %}<div class="price" style="text-align:left">{{ v.price|rupiah }}</div>{% endif %}
+          <div class="codebox">
+            <div class="code-label">KODE / USER</div>
+            <div class="code-main">{{ v.username }}</div>
+            {% if pwd != v.username %}<div class="code-pass">PASS: {{ pwd }}</div>{% endif %}
+            {% if design.show_price and design.price_pos == 'inside_box' %}<div class="bold">{{ v.price|rupiah }}</div>{% endif %}
+          </div>
+        </div>
+        {% if design.show_qr and qr_map.get(v.id) %}<img src="{{ qr_map[v.id] }}" alt="QR" class="qr-side">{% endif %}
       </div>
-      <div class="row"><span>Profil</span><span class="bold">{{ v.hotspot_profile }}</span></div>
-      {% if design.show_duration %}<div class="row"><span>Durasi</span><span>{{ v.duration_minutes|fmt_duration }}</span></div>{% endif %}
-      {% if design.show_quota and v.quota_mb %}<div class="row"><span>Kuota</span><span>{{ v.quota_mb|fmt_quota }}</span></div>{% endif %}
-      {% if design.show_qr and qr_map.get(v.id) %}<img src="{{ qr_map[v.id] }}" alt="QR" class="qr">{% endif %}
+      {% else %}
+        {% if design.show_price and design.price_pos == 'top_center' %}<div class="price">{{ v.price|rupiah }}</div>{% endif %}
+        <div class="{{ 'flex-row' if (design.layout == 'qr_right' and design.show_qr and qr_map.get(v.id)) else '' }}">
+          <div class="codebox">
+            <div class="code-label">KODE / USERNAME</div>
+            <div class="code-main">{{ v.username }}</div>
+            {% if pwd != v.username %}
+            <div class="code-pass">PASS: {{ pwd }}</div>
+            {% else %}
+            <div class="code-pass">(User &amp; Pass Sama)</div>
+            {% endif %}
+            {% if design.show_price and design.price_pos == 'inside_box' %}<div class="bold">{{ v.price|rupiah }}</div>{% endif %}
+          </div>
+          {% if design.layout == 'qr_right' and design.show_qr and qr_map.get(v.id) %}
+          <img src="{{ qr_map[v.id] }}" alt="QR" class="qr-side">
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="{{ 'details-grid' if design.layout == 'compact_row' else '' }}">
+        <div class="row"><span>Profil</span><span class="val">{{ v.hotspot_profile }}</span></div>
+        {% if design.show_duration %}<div class="row"><span>Durasi</span><span class="val">{{ v.duration_minutes|fmt_duration }}</span></div>{% endif %}
+        {% if design.show_quota and v.quota_mb %}<div class="row"><span>Kuota</span><span class="val">{{ v.quota_mb|fmt_quota }}</span></div>{% endif %}
+      </div>
+
+      {% if design.show_qr and qr_map.get(v.id) and design.layout in ('vertical', 'compact_row') %}
+      <img src="{{ qr_map[v.id] }}" alt="QR" class="qr">
+      {% endif %}
       {% if design.footer %}<div class="ftr">{{ design.footer }}</div>{% endif %}
     </div>
   </div>

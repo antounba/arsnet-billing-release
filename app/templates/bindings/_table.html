@@ -51,6 +51,12 @@
             </button>
             {% endif %}
             {% if current_user.has_permission('bindings.manage') %}
+            {% if b.ip_address %}
+            <button class="icon-btn text-violet-500" title="Kirim ke Topologi Map"
+                    hx-post="/bindings/{{ b.id }}/to-map" hx-swap="none" hx-indicator="#global-loader">
+              <i data-lucide="network" class="h-4 w-4"></i>
+            </button>
+            {% endif %}
             <button class="icon-btn" title="Sync MikroTik" hx-post="/bindings/{{ b.id }}/sync" hx-swap="none"><i data-lucide="refresh-cw" class="h-4 w-4"></i></button>
             <button class="icon-btn" title="Enable/Disable" hx-post="/bindings/{{ b.id }}/toggle" hx-swap="none"><i data-lucide="power" class="h-4 w-4"></i></button>
             <button class="icon-btn" title="Edit" hx-get="/bindings/{{ b.id }}/edit" hx-target="#modal-content"><i data-lucide="pencil" class="h-4 w-4"></i></button>

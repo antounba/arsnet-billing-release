@@ -35,9 +35,59 @@
     {% endif %}
   </div>
 
-  {% if duplicate_macs %}
-  <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600 dark:text-amber-300">
-    <strong>Peringatan MAC Duplikat lintas router:</strong> {{ duplicate_macs|join(', ') }}
+  {% if duplicate_mac_details %}
+  <div x-data="{ openDup: false }" class="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-sm text-sky-700 dark:text-sky-300">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="info" class="h-4 w-4 shrink-0"></i>
+        <span>
+          <strong>Info MAC Lintas Router ({{ duplicate_mac_details|length }}):</strong>
+          MAC terdaftar di lebih dari 1 router <span class="opacity-80">(aman jika memang beda lokasi)</span>
+        </span>
+      </div>
+      <button type="button" @click="openDup = !openDup" class="btn btn-ghost btn-sm shrink-0">
+        <span x-text="openDup ? 'Tutup Detail' : 'Lihat Lokasi'"></span>
+      </button>
+    </div>
+
+    <div x-show="openDup" x-cloak x-transition class="mt-3 border-t border-sky-500/20 pt-3">
+      <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table class="table text-slate-800 dark:text-slate-200">
+          <thead>
+            <tr>
+              <th>MAC Address</th>
+              <th>Letak Router &amp; Lokasi</th>
+              <th class="text-right">Filter</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in duplicate_mac_details %}
+            <tr>
+              <td class="font-mono text-xs font-bold whitespace-nowrap align-top">{{ item.mac }}</td>
+              <td>
+                <div class="flex flex-wrap gap-1.5">
+                  {% for e in item.entries %}
+                  <div class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800">
+                    <span class="font-semibold text-primary">{{ e.router_name }}</span>
+                    {% if e.router_location %}<span class="text-slate-500">({{ e.router_location }})</span>{% endif %}
+                    <span class="text-slate-400">·</span>
+                    <span>{{ e.name }}</span>
+                    <span class="font-mono text-[11px] text-slate-500">[{{ e.ip_address }} · {{ e.binding_type|upper }}]</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="text-right whitespace-nowrap align-top">
+                <a href="/bindings?q={{ item.mac|urlencode }}" class="btn btn-ghost btn-sm" title="Tampilkan hanya MAC ini">
+                  <i data-lucide="search" class="h-3.5 w-3.5"></i>Cari
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
   {% endif %}
 

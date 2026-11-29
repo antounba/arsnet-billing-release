@@ -27,8 +27,20 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "printer_port": "9100",
     # WhatsApp Fonnte Gateway (token stored encrypted with is_secret=True)
     "fonnte_api_url": "https://api.fonnte.com/send",
+    "fonnte_device_url": "https://api.fonnte.com/device",
     "fonnte_country_code": "62",
     "fonnte_gateway_phone": "",
+    "fonnte_delay": "2-5",
+    "wa_auto_invoice": "true",
+    "wa_auto_paid": "true",
+    "wa_auto_reminder": "true",
+    "wa_auto_suspend": "true",
+    "wa_auto_reactivate": "true",
+    "admin_alert_phone": "",
+    "topology_alert_enabled": "true",
+    # Telegram Bot (token & webhook secret stored encrypted with is_secret=True)
+    "telegram_webhook_url": "",
+    "telegram_admin_chat_id": "",
     # WhatsApp Message Templates
     "tpl_invoice": "Halo {nama}, tagihan internet {company} periode {periode} sebesar {total} (No: {invoice}) jatuh tempo {jatuh_tempo}. Terima kasih.",
     "tpl_reminder": "Pengingat {company}: Tagihan {invoice} atas nama {nama} sebesar {sisa} jatuh tempo {jatuh_tempo}. Mohon segera lakukan pembayaran.",
@@ -48,6 +60,13 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "voucher_show_duration": "true",
     "voucher_show_quota": "true",
     "voucher_width_mm": "58",
+    "voucher_layout": "vertical",
+    "voucher_header_align": "center",
+    "voucher_price_pos": "top_center",
+    "voucher_padding_top": "4",
+    "voucher_padding_x": "8",
+    "voucher_font_scale": "100",
+    "voucher_qr_size": "96",
     # Visual Receipt / Kuitansi Design
     "receipt_theme": "classic",
     "receipt_accent_color": "#0F172A",
@@ -56,6 +75,11 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "receipt_show_address": "true",
     "receipt_show_phone": "true",
     "receipt_width_mm": "58",
+    "receipt_header_align": "center",
+    "receipt_qr_pos": "bottom_center",
+    "receipt_padding_top": "4",
+    "receipt_font_scale": "100",
+    "receipt_qr_size": "100",
 }
 
 
